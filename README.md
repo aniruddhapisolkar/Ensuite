@@ -58,9 +58,9 @@ Use **Hide** between **Cram** and **Add Cards** to check cards to exclude from S
 
 ## Appearance
 
-Ensuite uses a quiet, grayscale interface with black surfaces, neutral text, thin straight rules, and embedded IBM Plex Mono. Open layouts, simple buttons and inputs, and consistent empty states give each tool the same restrained visual language. The timer starts with a plain background; the original painting remains available through the Scene control.
+Ensuite uses a plain grayscale interface with embedded IBM Plex Mono. The tool navigation is on the left on wide screens and at the top on narrow screens. The active tool is highlighted. Hover a tool for its keyboard shortcut; you can also move through the tabs with the arrow keys.
 
-The workspace fills the browser window with square edges, no outer frame or redundant app-name header, and a dark 64-pixel navigation rail (56 pixels on small screens). A slim edge marker and brighter icon identify the active tool. Hover a tool icon for its label and shortcut; keyboard navigation remains available. Decks, forms, and planner blocks adapt to narrow screens, keyboard focus remains visible, and reduced-motion preferences are respected.
+The timer starts on the plain workspace background. Turn on Scene to show the original painting or a custom background. The timer status remains visible in the navigation while you use another tool.
 
 ## Validation
 
