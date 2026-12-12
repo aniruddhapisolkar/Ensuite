@@ -2588,14 +2588,17 @@ mountTool('focus', function(root) {
       if(request===background.request) $('background-message').textContent='That image couldn’t load. Try another file or a direct image URL.';
     } finally { clearTimeout(timeout); probe.onload=null; probe.onerror=null; probe.removeAttribute('src'); }
   }
-  function applyBackgroundUrl(event) {
-    event.preventDefault();
+  function tryApplyBackgroundUrlValue(value) {
     try {
-      const url=new URL($('background-url').value.trim());
+      const url=new URL(String(value||'').trim());
       if(!['https:','http:'].includes(url.protocol)||url.username||url.password) throw new Error('invalid');
       if(location.protocol==='https:' && url.protocol==='http:') throw new Error('insecure');
-      persistedBackground={type:'url',value:url.href};applyBackground(url.href);saveFocusSettings();
-    } catch { background.request++; $('background-message').textContent='Use a direct HTTP or HTTPS image URL (HTTPS on a secure page).'; }
+      persistedBackground={type:'url',value:url.href};applyBackground(url.href);saveFocusSettings();return true;
+    } catch { return false; }
+  }
+  function applyBackgroundUrl(event) {
+    event.preventDefault();
+    if(!tryApplyBackgroundUrlValue($('background-url').value)){background.request++;$('background-message').textContent='Use a direct HTTP or HTTPS image URL (HTTPS on a secure page).';}
   }
   function uploadBackground() {
     const file=$('background-file').files[0]; if(!file) return;
@@ -2687,6 +2690,7 @@ mountTool('focus', function(root) {
     $('settings-dialog').addEventListener('click',event=>{ const rect=$('settings-dialog').getBoundingClientRect(); if(event.target===$('settings-dialog')&&(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)) closeSettings(); });
     $('upload-trigger').addEventListener('click',()=>$('background-file').click()); $('background-file').addEventListener('change',uploadBackground);
     $('background-url-form').addEventListener('submit',applyBackgroundUrl);
+    $('background-url').addEventListener('paste',()=>setTimeout(()=>{tryApplyBackgroundUrlValue($('background-url').value);},0));
     $('background-reset').addEventListener('click',()=>{ $('background-url').value=''; persistedBackground=null; applyBackground(defaultBackground); saveFocusSettings(); });
     $('ambient-select').addEventListener('change',()=>selectAmbient(true)); $('ambient-toggle').addEventListener('click',toggleAmbient); $('ambient-off').addEventListener('click',turnAmbientOff);
     $('ambient-indicator').addEventListener('click',()=>openSettings('ambient-settings'));
