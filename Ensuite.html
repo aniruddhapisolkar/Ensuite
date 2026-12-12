@@ -3599,6 +3599,35 @@ const localDate=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}
 const clock=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state, weekState, upcomingTasks=[], weekStart=null, busy=false, autoNotices=[], quickSubmitting=false;
+const SLOT_DRAFT_KEY='slot-dialog-draft-v1';
+function loadDialogDrafts(){try{return JSON.parse(localStorage.getItem(SLOT_DRAFT_KEY)||'{}')||{};}catch{return{};}}
+function dialogDraftData(form){
+ const data={},els=form.elements;
+ for(const k of ['kind','single_block','name','target_date','duration','deadline','priority','energy','min_chunk','max_chunk','checklist_text'])if(els[k])data[k]=els[k].value;
+ if(els.repeat)data.repeat=els.repeat.checked;
+ data.weekdays=[...form.querySelectorAll('[name=weekday]:checked')].map(i=>Number(i.value));
+ if(form.id==='edit-form'){
+  data.id=els.id.value;
+  data.checklistRows=[...$('checklist-editor').children].map(row=>({id:row.dataset.itemId,text:row.querySelector('input[type=text]')?.value||'',done:row.querySelector('input[type=checkbox]')?.checked===true}));
+ }
+ return data;
+}
+function saveDialogDraft(form){try{const all=loadDialogDrafts();all[form.id==='edit-form'?'edit':'task']=dialogDraftData(form);localStorage.setItem(SLOT_DRAFT_KEY,JSON.stringify(all));}catch{}}
+function clearDialogDraft(key){try{const all=loadDialogDrafts();delete all[key];localStorage.setItem(SLOT_DRAFT_KEY,JSON.stringify(all));}catch{}}
+function applyDialogDraft(form,data){
+ if(!data||typeof data!=='object')return false;
+ const els=form.elements;
+ for(const k of ['kind','single_block','name','target_date','duration','deadline','priority','energy','min_chunk','max_chunk','checklist_text'])if(els[k]&&data[k]!==undefined)els[k].value=data[k];
+ if(els.repeat&&typeof data.repeat==='boolean')els.repeat.checked=data.repeat;
+ if(Array.isArray(data.weekdays))form.querySelectorAll('[name=weekday]').forEach(i=>i.checked=data.weekdays.includes(Number(i.value)));
+ if(form.id==='edit-form'&&Array.isArray(data.checklistRows)){
+  $('checklist-editor').replaceChildren();
+  data.checklistRows.forEach(item=>addChecklistEditorRow({id:Number(item.id)||1,text:String(item.text||''),done:item.done===true}));
+ }
+ syncTaskKind(form);
+ if(form.querySelector('[data-repeat-days]')&&els.repeat)syncRepeat(form);
+ return true;
+}
 const seriesForm=$('task-form').cloneNode(true);seriesForm.id='series-form';
 seriesForm.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
 seriesForm.querySelectorAll('[aria-describedby]').forEach(el=>el.removeAttribute('aria-describedby'));
@@ -3620,6 +3649,7 @@ function openTaskDialog(){
  const form=$('task-form'),day=$('day').value,quickName=$('quick-task-name').value.trim(),quickDuration=parseQuickMinutes($('quick-task-duration').value);
  form.elements.target_date.value=day;
  form.elements.deadline.value=day+'T'+(form.elements.deadline.value.slice(11)||'17:00');
+ applyDialogDraft(form,loadDialogDrafts().task);
  if(quickName)form.elements.name.value=quickName;
  if(quickDuration!==null)form.elements.duration.value=quickDuration;
  syncTaskKind(form);syncRepeat(form);$('task-dialog').showModal();
@@ -3743,7 +3773,7 @@ $('day').onchange=()=>{if(!$('day').value||!$('day').validity.valid){$('day').va
 $('day-today').onclick=()=>run(async()=>{weekStart=localDate(new Date());$('day').value=weekStart;defaults();await refresh();notice('Showing today.');});
 $('quick-task-form').onsubmit=e=>{e.preventDefault();if(busy)return;const name=$('quick-task-name').value.trim(),duration=parseQuickMinutes($('quick-task-duration').value);if(!name||duration===null){if(name&&duration===null){notice('Use whole minutes like 60, 90m, or 1.5h (1–1440 minutes).',true);$('quick-task-duration').focus();$('quick-task-duration').select();}return;}prepareQuickTask(name,duration);quickSubmitting=true;$('task-form').requestSubmit();};
 $('task-options-open').onclick=openTaskDialog;
-$('task-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,fromQuick=quickSubmitting;quickSubmitting=false;run(async()=>{const data=taskData(form),repeating=form.elements.repeat.checked;await api(repeating?'/api/series':'/api/tasks','POST',repeating?{task:data,weekdays:commitmentData(form).weekdays}:data);$('task-dialog').close();form.elements.name.value='';form.elements.checklist_text.value='';$('quick-task-name').value='';$('quick-task-name').focus();if(fromQuick)$('quick-task-duration').value=60;if(data.target_date!==$('day').value){$('day').value=data.target_date;defaults();}await changed('Task added for '+data.target_date+'. Schedule updated automatically.');});};
+$('task-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,fromQuick=quickSubmitting;quickSubmitting=false;run(async()=>{const data=taskData(form),repeating=form.elements.repeat.checked;await api(repeating?'/api/series':'/api/tasks','POST',repeating?{task:data,weekdays:commitmentData(form).weekdays}:data);clearDialogDraft('task');$('task-dialog').close();form.elements.name.value='';form.elements.checklist_text.value='';$('quick-task-name').value='';$('quick-task-name').focus();if(fromQuick)$('quick-task-duration').value=60;if(data.target_date!==$('day').value){$('day').value=data.target_date;defaults();}await changed('Task added for '+data.target_date+'. Schedule updated automatically.');});};
 $('bulk-form').onsubmit=e=>{e.preventDefault();run(async()=>{const result=await api('/api/tasks/bulk','POST',{day:$('day').value,text:$('bulk').value});$('bulk').value='';await changed(`${result.ids.length} tasks imported. Schedules updated automatically.`);});};
 $('add-window').onclick=()=>addWindow();
 function windowData(container){return [...container.children].map(row=>[...row.querySelectorAll('input')].map(input=>{const [h,m]=input.value.split(':').map(Number);return h*60+m;}));}
@@ -3764,11 +3794,11 @@ root.addEventListener('click',e=>{const button=e.target.closest('button');if(!bu
  if(d.removeCommitment)run(async()=>{await api(`/api/commitments/${d.removeCommitment}`,'DELETE',{});await changed('Commitment deleted, including all repeats. Schedules updated automatically.');});
  if(d.deleteTask)run(async()=>{await api(`/api/tasks/${d.deleteTask}`,'DELETE',{});if($('edit-dialog').open&&$('edit-form').elements.id.value===d.deleteTask)$('edit-dialog').close();await changed('Task deleted. You can restore it from Trash. Completed history is preserved.');});
  if(d.restoreTask)run(async()=>{const t=state.trash.find(t=>t.id===Number(d.restoreTask));await api(`/api/tasks/${d.restoreTask}/restore`,'POST',{});$('day').value=t.target_date;defaults();await changed('Task restored. Schedule updated automatically.');});
- if(d.edit)run(async()=>{const t=await api('/api/tasks/'+d.edit);$('edit-form').elements.kind.value=t.kind;$('edit-form').elements.single_block.value=String(t.single_block);$('checklist-editor').replaceChildren();t.checklist.forEach(addChecklistEditorRow);syncTaskKind($('edit-form'));for(const k of ['id','name','deadline','priority','energy','duration','min_chunk','max_chunk','target_date'])$('edit-form').elements[k].value=k==='deadline'?t[k].replace(' ','T'):t[k];$('edit-progress').textContent=`${t.completed_minutes} minutes already completed · ${t.remaining_minutes} minutes remaining · ${t.status}`;$('delete-edit-task').dataset.deleteTask=String(t.id);$('edit-error').textContent='';$('edit-dialog').showModal();});
+ if(d.edit)run(async()=>{const t=await api('/api/tasks/'+d.edit);$('edit-form').elements.kind.value=t.kind;$('edit-form').elements.single_block.value=String(t.single_block);$('checklist-editor').replaceChildren();t.checklist.forEach(addChecklistEditorRow);syncTaskKind($('edit-form'));for(const k of ['id','name','deadline','priority','energy','duration','min_chunk','max_chunk','target_date'])$('edit-form').elements[k].value=k==='deadline'?t[k].replace(' ','T'):t[k];$('edit-progress').textContent=`${t.completed_minutes} minutes already completed · ${t.remaining_minutes} minutes remaining · ${t.status}`;$('delete-edit-task').dataset.deleteTask=String(t.id);const editDraft=loadDialogDrafts().edit;if(editDraft&&String(editDraft.id)===String(t.id))applyDialogDraft($('edit-form'),editDraft);$('edit-error').textContent='';$('edit-dialog').showModal();});
  if(d.editCommitment){const c=state.commitment_rules.find(c=>c.id===Number(d.editCommitment));const form=$('commitment-edit-form');form.elements.repeat.checked=!!c.weekdays.length;form.querySelectorAll('[name=weekday]').forEach(input=>input.checked=c.weekdays.includes(Number(input.value)));syncRepeat(form);for(const k of ['id','name','start','end'])$('commitment-edit-form').elements[k].value=['start','end'].includes(k)?c[k].replace(' ','T'):c[k];$('commitment-error').textContent='';$('commitment-dialog').showModal();}
 });
 $('close-edit').onclick=()=>$('edit-dialog').close();
-$('edit-form').onsubmit=e=>{e.preventDefault();run(async()=>{const data=taskData(e.target),id=data.id;delete data.id;await api('/api/tasks/'+id,'PATCH',data);$('edit-dialog').close();await changed('Task updated for '+data.target_date+'. Schedule updated automatically.');});};
+$('edit-form').onsubmit=e=>{e.preventDefault();run(async()=>{const data=taskData(e.target),id=data.id;delete data.id;await api('/api/tasks/'+id,'PATCH',data);clearDialogDraft('edit');$('edit-dialog').close();await changed('Task updated for '+data.target_date+'. Schedule updated automatically.');});};
 $('close-commitment').onclick=()=>$('commitment-dialog').close();
 $('commitment-edit-form').onsubmit=e=>{e.preventDefault();run(async()=>{const data=commitmentData(e.target),id=data.id;delete data.id;await api('/api/commitments/'+id,'PATCH',data);$('commitment-dialog').close();await changed('Commitment updated. Schedules updated automatically.');});};
 $('block-form').onsubmit=e=>{e.preventDefault();run(async()=>{try{const form=e.target,[h,m]=form.elements.start.value.split(':').map(Number);await api('/api/blocks/'+form.elements.id.value,'PATCH',{start:h*60+m});$('block-dialog').close();await changed('Time kept. Automatic scheduling will preserve this placement.');}catch(error){$('block-error').textContent=error.message;throw error;}});};
@@ -3833,9 +3863,10 @@ for(const id of ['task-form','edit-form','series-form']){
  const form=$(id);
  const kindChanged=()=>{form.elements.single_block.value=String(form.elements.kind.value==='checklist');syncTaskKind(form);};
  if(form.elements.kind.tagName==='SELECT')form.elements.kind.onchange=kindChanged;else form.querySelectorAll('input[name=kind]').forEach(input=>input.onchange=kindChanged);
- form.querySelector('[data-single-block]').onclick=()=>{if(busy)return;form.elements.single_block.value=String(form.elements.single_block.value!=='true');syncTaskKind(form);};
+ form.querySelector('[data-single-block]').onclick=()=>{if(busy)return;form.elements.single_block.value=String(form.elements.single_block.value!=='true');syncTaskKind(form);if(form.id==='task-form'||form.id==='edit-form')saveDialogDraft(form);};
  syncTaskKind(form);
 }
+for(const id of ['task-form','edit-form']){const draftForm=$(id);const saveDraft=()=>saveDialogDraft(draftForm);draftForm.addEventListener('input',saveDraft);draftForm.addEventListener('change',saveDraft);}
 $('add-checklist-item').onclick=()=>{
  const ids=[...$('checklist-editor').children].map(row=>Number(row.dataset.itemId));
  addChecklistEditorRow({id:Math.max(0,...ids)+1,text:'',done:false}).querySelector('input[type=text]').focus();
