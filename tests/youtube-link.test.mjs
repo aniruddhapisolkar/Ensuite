@@ -50,5 +50,8 @@ assert.ok(!wrapper.includes('no-referrer'), 'wrapper must not suppress the Refer
 assert.ok(wrapper.includes('https://www.youtube-nocookie.com/embed/videoseries?list='), 'wrapper playlist embed');
 assert.ok(wrapper.includes('https://www.youtube-nocookie.com/embed/'), 'wrapper video embed');
 assert.ok(wrapper.includes('/^[A-Za-z0-9_-]{11}$/') && wrapper.includes('/^[A-Za-z0-9_-]{10,64}$/'), 'wrapper validates ids before embedding');
+assert.ok(wrapper.includes('ensuiteYoutubeWrapper'), 'wrapper handshake tells the page the player loaded');
+assert.ok(html.includes('ensuiteYoutubeWrapper'), 'page waits for the wrapper handshake');
+assert.ok(html.includes('aniruddhapisolkar.github.io'), 'page checks the wrapper origin');
 
 console.log('youtube-link: PASS');

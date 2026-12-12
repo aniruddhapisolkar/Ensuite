@@ -2472,7 +2472,7 @@ mountTool('focus', function(root) {
   const defaultBackground = $('background-a').getAttribute('src');
   const ambient = {key:'',audio:null,playing:false,loading:false,generation:0,volume:0.35,fadeFrame:0};
   const YOUTUBE_STORAGE_KEY='ensuite.tempo.youtube.v1';
-  const youtube = {item:null,iframe:null,generation:0,loadTimeout:0,status:'empty',remember:true};
+  const youtube = {item:null,iframe:null,generation:0,loadTimeout:0,wrapperTimeout:0,wrapperReady:false,status:'empty',remember:true};
   let toastTimeout = 0, closingTimeout = 0, settingsReturnFocus = null;
   function setButtonIcon(button, icon) { button.querySelector('use').setAttribute('href','#i-'+icon); }
   function toast(message) {
@@ -2707,17 +2707,20 @@ mountTool('focus', function(root) {
   function mountYouTubePlayer(item,generation) {
     const slot=$('youtube-frame-slot');
     const current=()=>generation===youtube.generation;
-    clearTimeout(youtube.loadTimeout);
+    clearTimeout(youtube.loadTimeout); clearTimeout(youtube.wrapperTimeout); youtube.wrapperReady=false;
     youtube.loadTimeout=setTimeout(()=>{if(current())renderYouTubeStatus('slow');},20000);
+    const viaWrapper=!(location.protocol==='http:'||location.protocol==='https:');
     const iframe=document.createElement('iframe');
     youtube.iframe=iframe;
     iframe.title='YouTube '+item.type+' player';
     iframe.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
     iframe.allowFullscreen=true;
     iframe.referrerPolicy='strict-origin-when-cross-origin';
-    iframe.addEventListener('load',()=>{if(current()){clearTimeout(youtube.loadTimeout);renderYouTubeStatus('loaded');}});
-    iframe.addEventListener('error',()=>{if(current()){clearTimeout(youtube.loadTimeout);renderYouTubeStatus('error');}});
-    if(location.protocol==='http:'||location.protocol==='https:') {
+    // Through the wrapper, the frame's own load event also fires for an error page,
+    // so only the wrapper's handshake (or its timeout) settles the status.
+    iframe.addEventListener('load',()=>{if(current()&&(!viaWrapper||youtube.wrapperReady)){clearTimeout(youtube.loadTimeout);renderYouTubeStatus('loaded');}});
+    iframe.addEventListener('error',()=>{if(current()&&(!viaWrapper||youtube.wrapperReady)){clearTimeout(youtube.loadTimeout);renderYouTubeStatus('error');}});
+    if(!viaWrapper) {
       iframe.src=(item.type==='playlist'
         ? 'https://www.youtube-nocookie.com/embed/videoseries?list='+item.id
         : 'https://www.youtube-nocookie.com/embed/'+item.id+'?rel=0')
@@ -2726,7 +2729,8 @@ mountTool('focus', function(root) {
       // A downloaded-file page has no web address (opaque origin), so YouTube refuses a
       // direct player with Error 153. Route through the small hosted wrapper page, which
       // embeds the player from an https address. Only the validated id is sent to it.
-      iframe.src='https://aniruddhapisolkar.github.io/Ensuite/youtube-embed.html?type='+item.type+'&id='+encodeURIComponent(item.id);
+      iframe.src='https://aniruddhapisolkar.github.io/Ensuite/youtube-embed.html?type='+item.type+'&id='+encodeURIComponent(item.id)+'&gen='+generation;
+      youtube.wrapperTimeout=setTimeout(()=>{ if(current()&&!youtube.wrapperReady){ clearTimeout(youtube.loadTimeout); renderYouTubeStatus('error'); $('youtube-message').textContent='A downloaded-file page reaches YouTube through a small hosted wrapper page, and it could not be reached. Check your connection, enable GitHub Pages for this repository (see the README), serve this folder locally instead, or use Open in YouTube.'; } },8000);
     }
     slot.replaceChildren(iframe);
   }
@@ -2771,7 +2775,7 @@ mountTool('focus', function(root) {
     closeYouTubeOptions(!restoring);
   }
   function removeYouTubeEmbed() {
-    clearTimeout(youtube.loadTimeout); youtube.generation++;
+    clearTimeout(youtube.loadTimeout); clearTimeout(youtube.wrapperTimeout); youtube.wrapperReady=false; youtube.generation++;
     youtube.item=null; youtube.iframe=null;
     $('youtube-frame-slot').replaceChildren(); $('youtube-player').classList.remove('has-music');
     $('youtube-add').inert=false; $('youtube-loaded').inert=true;
@@ -2804,6 +2808,11 @@ mountTool('focus', function(root) {
     $('ambient-indicator').addEventListener('click',()=>openSettings('ambient-settings'));
     $('ambient-volume').addEventListener('input',()=>{ ambient.volume=Number($('ambient-volume').value)/100; $('ambient-volume-output').textContent=Math.round(ambient.volume*100)+'%'; fadeAmbientVolume(ambient.volume); });
     $('youtube-link').value='';
+    window.addEventListener('message',event=>{
+      if(event.origin!=='https://aniruddhapisolkar.github.io'||typeof event.data!=='object'||event.data?.ensuiteYoutubeWrapper!==youtube.generation) return;
+      youtube.wrapperReady=true; clearTimeout(youtube.wrapperTimeout); clearTimeout(youtube.loadTimeout);
+      if(youtube.item) renderYouTubeStatus('loaded');
+    });
     $('youtube-add').addEventListener('click',()=>expandYouTube(!$('youtube-player').classList.contains('expanded'),true));
     $('youtube-link-form').addEventListener('submit',loadYouTubeEmbed); $('youtube-remove').addEventListener('click',removeYouTubeEmbed);
     $('youtube-expand').addEventListener('click',()=>expandYouTube(!$('youtube-player').classList.contains('expanded'),true));
