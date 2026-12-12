@@ -2582,7 +2582,7 @@ mountTool('focus', function(root) {
       // The outgoing layer remains alive until the next crossfade. The overwritten
       // layer's object URL is no longer referenced and can now be released.
       if(background.objectUrls.has(previousSource)) { URL.revokeObjectURL(previousSource); background.objectUrls.delete(previousSource); }
-      $('background-message').textContent='';
+      $('background-message').textContent='';saveFocusSettings();
     } catch {
       if(objectUrl) URL.revokeObjectURL(source);
       if(request===background.request) $('background-message').textContent='That image couldn’t load. Try another file or a direct image URL.';
