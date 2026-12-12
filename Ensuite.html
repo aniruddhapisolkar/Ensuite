@@ -1039,7 +1039,8 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
         <span id="audio-credit" class="audio-credit" hidden></span>
         <p id="ambient-message" class="inline-message" role="status"></p>
       </section>
-      <p class="settings-footnote">Timer settings and backgrounds reset when you reload.</p>
+      <section class="settings-section"><h3 class="section-heading">Defaults</h3><button id="settings-reset-defaults" class="soft-button" type="button">Reset to defaults</button><p class="small section-note">Restores the original painting, a 25/5/4 session, sound off, and scene off. This also resets any running session.</p></section>
+      <p class="settings-footnote">Your settings are remembered in this browser.</p>
     </div>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -2459,6 +2460,20 @@ mountTool('focus', function(root) {
   const background = {active:0,request:0,objectUrls:new Set(),layers:[$('background-a'),$('background-b')]};
   const defaultBackground = $('background-a').getAttribute('src');
   const ambient = {key:'',audio:null,playing:false,loading:false,generation:0,volume:0.35,fadeFrame:0};
+  const FOCUS_SETTINGS_KEY='ensuite-focus-settings-v1';
+  let persistedBackground=null;
+  function loadFocusSettings(){try{const s=JSON.parse(localStorage.getItem(FOCUS_SETTINGS_KEY)||'null');return s&&typeof s==='object'?s:null;}catch{return null;}}
+  function saveFocusSettings(){
+    try{
+      localStorage.setItem(FOCUS_SETTINGS_KEY,JSON.stringify({
+        work:$('work-duration').value,break:$('break-duration').value,cycles:$('cycle-count').value,
+        scene:$('scene-toggle').getAttribute('aria-pressed')==='true',
+        ambient:$('ambient-select').value,volume:$('ambient-volume').value,
+        background:persistedBackground
+      }));
+      return true;
+    }catch{return false;}
+  }
   let toastTimeout = 0, closingTimeout = 0, settingsReturnFocus = null;
   function setButtonIcon(button, icon) { button.querySelector('use').setAttribute('href','#i-'+icon); }
   function toast(message) {
@@ -2487,7 +2502,7 @@ mountTool('focus', function(root) {
   function lockTimerInputs(locked) { configInputs.forEach(input=>input.disabled=locked); }
   function updateTimerConfig() {
     if (timer.status==='running' || timer.status==='paused') return;
-    timer.status='idle'; timer.config=readTimerConfig(); timer.elapsed=0; timer.phaseKey='';
+    timer.status='idle'; timer.config=readTimerConfig(); timer.elapsed=0; timer.phaseKey='';saveFocusSettings();
     $('pomodoro-message').textContent=timer.config?'Session ready.':'Use 0.1–1,440 minutes and 1–999 whole cycles.';
     configInputs.forEach(input=>input.setAttribute('aria-invalid',String(input.value!=='' && input.value!=='0' && (!input.checkValidity() || input.valueAsNumber<=0))));
     renderTimer();
@@ -2579,13 +2594,23 @@ mountTool('focus', function(root) {
       const url=new URL($('background-url').value.trim());
       if(!['https:','http:'].includes(url.protocol)||url.username||url.password) throw new Error('invalid');
       if(location.protocol==='https:' && url.protocol==='http:') throw new Error('insecure');
-      applyBackground(url.href);
+      persistedBackground={type:'url',value:url.href};applyBackground(url.href);saveFocusSettings();
     } catch { background.request++; $('background-message').textContent='Use a direct HTTP or HTTPS image URL (HTTPS on a secure page).'; }
   }
   function uploadBackground() {
     const file=$('background-file').files[0]; if(!file) return;
     if(!file.type.startsWith('image/')) { background.request++; $('background-message').textContent='Choose a browser-compatible image or GIF.'; return; }
-    applyBackground(URL.createObjectURL(file),true); $('background-file').value='';
+    $('background-file').value='';
+    const reader=new FileReader();
+    reader.onload=()=>{
+      const dataUrl=String(reader.result||'');
+      if(!dataUrl.startsWith('data:image/'))return;
+      persistedBackground={type:'data',value:dataUrl};
+      const remembered=saveFocusSettings();
+      applyBackground(dataUrl).then(()=>{if(!remembered)$('background-message').textContent='This image will show for this visit only; it is too large to remember in this browser.';});
+    };
+    reader.onerror=()=>{applyBackground(URL.createObjectURL(file),true);};
+    try{reader.readAsDataURL(file);}catch{applyBackground(URL.createObjectURL(file),true);}
   }
 
   // ── Ambient audio: one native media element, explicit user playback ────────
@@ -2626,6 +2651,7 @@ mountTool('focus', function(root) {
       // boundaries may be audible; no inaccurate claim of perfect seamlessness.
       if(resume) playAmbient();
     }
+    saveFocusSettings();
     renderAmbient();
   }
   async function playAmbient() {
@@ -2652,6 +2678,7 @@ mountTool('focus', function(root) {
       const plain=root.querySelector('.environment').classList.toggle('plain');
       $('scene-toggle').setAttribute('aria-pressed',String(!plain));
       $('scene-toggle').querySelector('span').textContent=plain?'Scene off':'Scene on';
+      saveFocusSettings();
     });
     $('timer-toggle').addEventListener('click',toggleTimer); $('timer-reset').addEventListener('click',resetTimer);
     $('configure-session').addEventListener('click',()=>openSettings('pomodoro-settings'));
@@ -2660,10 +2687,10 @@ mountTool('focus', function(root) {
     $('settings-dialog').addEventListener('click',event=>{ const rect=$('settings-dialog').getBoundingClientRect(); if(event.target===$('settings-dialog')&&(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)) closeSettings(); });
     $('upload-trigger').addEventListener('click',()=>$('background-file').click()); $('background-file').addEventListener('change',uploadBackground);
     $('background-url-form').addEventListener('submit',applyBackgroundUrl);
-    $('background-reset').addEventListener('click',()=>{ $('background-url').value=''; applyBackground(defaultBackground); });
+    $('background-reset').addEventListener('click',()=>{ $('background-url').value=''; persistedBackground=null; applyBackground(defaultBackground); saveFocusSettings(); });
     $('ambient-select').addEventListener('change',selectAmbient); $('ambient-toggle').addEventListener('click',toggleAmbient); $('ambient-off').addEventListener('click',turnAmbientOff);
     $('ambient-indicator').addEventListener('click',()=>openSettings('ambient-settings'));
-    $('ambient-volume').addEventListener('input',()=>{ ambient.volume=Number($('ambient-volume').value)/100; $('ambient-volume-output').textContent=Math.round(ambient.volume*100)+'%'; fadeAmbientVolume(ambient.volume); });
+    $('ambient-volume').addEventListener('input',()=>{ ambient.volume=Number($('ambient-volume').value)/100; $('ambient-volume-output').textContent=Math.round(ambient.volume*100)+'%'; fadeAmbientVolume(ambient.volume); saveFocusSettings(); });
     root.addEventListener('keydown',event=>{
       if(event.code!=='Space'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||$('settings-dialog').open||event.target.closest('input,select,button,a,textarea,[contenteditable]')) return;
       event.preventDefault(); if(!$('timer-toggle').disabled) toggleTimer();
@@ -2672,11 +2699,47 @@ mountTool('focus', function(root) {
     window.addEventListener('pageshow',()=>renderTimer());
     // Object URLs stay valid in the back/forward cache; the browser frees them
     // on actual document destruction. Revoke overwritten images in applyBackground.
+    const storedSettings=loadFocusSettings();
+    if(storedSettings){
+      if(storedSettings.work!==undefined)configInputs[0].value=String(storedSettings.work);
+      if(storedSettings.break!==undefined)configInputs[1].value=String(storedSettings.break);
+      if(storedSettings.cycles!==undefined)configInputs[2].value=String(storedSettings.cycles);
+      if(storedSettings.volume!==undefined&&Number.isFinite(Number(storedSettings.volume))){$('ambient-volume').value=String(Math.min(100,Math.max(0,Number(storedSettings.volume))));ambient.volume=Number($('ambient-volume').value)/100;$('ambient-volume-output').textContent=Math.round(ambient.volume*100)+'%';}
+      if(storedSettings.scene===false){root.querySelector('.environment').classList.add('plain');$('scene-toggle').setAttribute('aria-pressed','false');$('scene-toggle').querySelector('span').textContent='Scene off';}
+      else if(storedSettings.scene===true){root.querySelector('.environment').classList.remove('plain');$('scene-toggle').setAttribute('aria-pressed','true');$('scene-toggle').querySelector('span').textContent='Scene on';}
+      if(storedSettings.background&&typeof storedSettings.background.value==='string'&&(storedSettings.background.type==='url'||storedSettings.background.type==='data'))persistedBackground={type:storedSettings.background.type,value:storedSettings.background.value};
+      if(storedSettings.ambient&&SOUNDS[storedSettings.ambient])$('ambient-select').value=storedSettings.ambient;
+    }
+    $('settings-reset-defaults').addEventListener('click',()=>{
+      try{localStorage.removeItem(FOCUS_SETTINGS_KEY);}catch{}
+      persistedBackground=null;
+      configInputs[0].value='25';configInputs[1].value='5';configInputs[2].value='4';
+      $('background-url').value='';$('background-file').value='';
+      $('ambient-volume').value='35';ambient.volume=0.35;$('ambient-volume-output').textContent='35%';
+      $('ambient-select').value='';selectAmbient();
+      resetTimer();
+      root.querySelector('.environment').classList.add('plain');
+      $('scene-toggle').setAttribute('aria-pressed','false');$('scene-toggle').querySelector('span').textContent='Scene off';
+      updateTimerConfig();saveFocusSettings();
+      applyBackground(defaultBackground).then(()=>{
+        root.querySelector('.environment').classList.add('plain');
+        $('scene-toggle').setAttribute('aria-pressed','false');$('scene-toggle').querySelector('span').textContent='Scene off';
+        saveFocusSettings();
+      });
+      $('background-message').textContent='';
+      toast('Defaults restored.');
+    });
     if(loadTimerState()){
       if(timer.status==='running'||timer.status==='paused'){lockTimerInputs(true);$('pomodoro-message').textContent='Session in progress. Reset to change these values.';}
       else $('pomodoro-message').textContent='Session complete. Reset to start another session.';
       renderTimer();
     }else updateTimerConfig();
+    if($('ambient-select').value)selectAmbient();
+    if(persistedBackground){
+      if(persistedBackground.type==='url')$('background-url').value=persistedBackground.value;
+      const wantedSceneOff=storedSettings&&storedSettings.scene===false;
+      applyBackground(persistedBackground.value).then(()=>{if(wantedSceneOff){root.querySelector('.environment').classList.add('plain');$('scene-toggle').setAttribute('aria-pressed','false');$('scene-toggle').querySelector('span').textContent='Scene off';saveFocusSettings();}});
+    }
     renderAmbient();
     // Exactly one heartbeat. Ticks update the view; timestamps own the timeline.
     setInterval(()=>{if(timer.status==='running')renderTimer();},250);
