@@ -720,7 +720,7 @@ button:hover{background:#252525;color:white;border-color:#666}
 .habit-actions{gap:8px;flex-shrink:0}
 .habit-actions button{font-size:10px;padding:10px 12px;min-height:38px}
 .habit-actions button+button{border:1px solid #3a3a3a}
-.habit-actions .completed{background:#ededed;color:#111;border-color:#ededed}
+.habit-actions .completed{background:#ededed;color:#111;border-color:#ededed}.habit-undo{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 16px;border:1px solid #333;background:#131313;border-radius:4px}
 .delete-button:hover{color:#c9c9c9;border-color:#585858}
 @media(max-width:1200px){.habit{flex-direction:column;align-items:stretch}.habit-actions{justify-content:flex-start}}
 @media(max-width:1000px){.container{padding:32px}}
@@ -2169,6 +2169,7 @@ mountTool('habits', function(root) {
         let storageAvailable = true;
         let loadBlocked = false;
         let renderedDay = null;
+        let undoDelete = null;
         const status = root.getElementById("storage-status");
 
         function dateKey(date = new Date()) {
@@ -2232,6 +2233,17 @@ mountTool('habits', function(root) {
             return true;
         }
 
+        function undoHabitDelete() {
+            if (!undoDelete) return;
+            const pending = undoDelete; undoDelete = null;
+            const restored = [...habits];
+            restored.splice(Math.min(pending.index, restored.length), 0, pending.habit);
+            if (commit(restored)) {
+                showStatus("Habit restored.");
+                root.querySelector(`[data-habit-complete="${pending.habit.id}"]`)?.focus({preventScroll: true});
+            }
+        }
+
         function calculateStreak(habit, today = new Date()) {
             const completed = new Set(habit.completions);
             const day = new Date(today.getTime());
@@ -2251,6 +2263,14 @@ mountTool('habits', function(root) {
             root.getElementById('habit-summary').textContent = `${habits.filter(h => h.completions.includes(dateKey())).length} / ${habits.length} today`;
             const list = root.getElementById("habit-list");
             list.replaceChildren();
+            if (undoDelete) {
+                const bar = document.createElement("div");
+                bar.className = "habit-undo";
+                const label = document.createElement("span"); label.textContent = "Habit deleted.";
+                const undo = document.createElement("button"); undo.type = "button"; undo.textContent = "UNDO";
+                undo.addEventListener("click", undoHabitDelete);
+                bar.append(label, undo); list.append(bar);
+            }
             if (!habits.length) {
                 const empty = document.createElement("div");
                 empty.className = "empty-state";
@@ -2304,7 +2324,10 @@ mountTool('habits', function(root) {
                     input.focus(); input.select();
                 });
                 row.querySelector(".delete-button").addEventListener("click", () => {
-                    if (confirm("Delete this habit?")) commit(habits.filter(item => item.id !== habit.id));
+                    undoDelete = {habit: {...habit, completions: [...habit.completions]}, index: habits.findIndex(item => item.id === habit.id)};
+                    if (commit(habits.filter(item => item.id !== habit.id))) {
+                        root.querySelector(".habit-undo button")?.focus({preventScroll: true});
+                    } else undoDelete = null;
                 });
                 list.append(row);
             }
@@ -2330,6 +2353,7 @@ mountTool('habits', function(root) {
                 const imported = validateHabits(JSON.parse(await file.text()));
                 if (!confirm(`Import ${imported.length} habit(s)? This replaces all current habits. Export first if you need to keep them.`)) return;
                 habits = imported;
+                undoDelete = null;
                 backupJSON = JSON.stringify(habits);
                 loadBlocked = false;
                 persist();
