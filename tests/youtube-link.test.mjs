@@ -37,4 +37,18 @@ for (const bad of [
   assert.throws(() => parseYouTubeLink(bad), undefined, `should reject: ${bad}`);
 }
 
+// Error 153 guards: the page must not hide its Referer from YouTube, and the
+// hosted wrapper used from downloaded files must embed with a web origin.
+assert.ok(html.includes('<meta name="referrer" content="strict-origin-when-cross-origin">'), 'document referrer policy must let YouTube see the origin');
+assert.ok(!html.includes('content="no-referrer"'), 'document must not suppress the Referer YouTube requires');
+assert.ok(html.includes('https://aniruddhapisolkar.github.io/Ensuite/youtube-embed.html?type='), 'file pages must route through the hosted wrapper');
+assert.ok(html.includes("location.protocol==='http:'"), 'direct embed only from a web origin');
+
+const wrapper = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'youtube-embed.html'), 'utf8');
+assert.ok(wrapper.includes('<meta name="referrer" content="strict-origin-when-cross-origin">'), 'wrapper referrer policy');
+assert.ok(!wrapper.includes('no-referrer'), 'wrapper must not suppress the Referer');
+assert.ok(wrapper.includes('https://www.youtube-nocookie.com/embed/videoseries?list='), 'wrapper playlist embed');
+assert.ok(wrapper.includes('https://www.youtube-nocookie.com/embed/'), 'wrapper video embed');
+assert.ok(wrapper.includes('/^[A-Za-z0-9_-]{11}$/') && wrapper.includes('/^[A-Za-z0-9_-]{10,64}$/'), 'wrapper validates ids before embedding');
+
 console.log('youtube-link: PASS');
