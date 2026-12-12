@@ -2448,9 +2448,10 @@ mountTool('focus', function(root) {
   // ── Configuration ─────────────────────────────────────────────────────────
   /* YouTube embed: paste a public video or playlist link and it plays in full,
      no account, Premium, or sign-in needed. A plain embed frame is used on
-     purpose: it works the same from a downloaded file as from http(s), and
-     YouTube's own controls do play/pause/next. Owners can block embedding for
-     some videos; the player then says so and the Open in YouTube link helps.
+     purpose, and YouTube's own controls do play/pause/next. Owners can block
+     embedding for some videos; the player then says so and the Open in YouTube
+     link helps. YouTube also requires a Referer header, which browsers may
+     withhold from a downloaded file; serving over http avoids that.
   */
   // Publicly licensed original recordings. Credits remain visible in Settings.
   // They stream on demand; no audio plays or downloads on page load.
