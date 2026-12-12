@@ -2264,14 +2264,17 @@ mountTool('habits', function(root) {
                 row.querySelector("h2").textContent = habit.name;
                 row.querySelector("p").textContent = `${calculateStreak(habit)} day streak`;
                 const complete = row.querySelector(".complete-button");
+                complete.dataset.habitComplete = habit.id;
                 const completed = habit.completions.includes(dateKey());
                 complete.textContent = completed ? "✓ DONE TODAY" : "+ COMPLETE";
                 complete.classList.toggle("completed", completed);
                 complete.addEventListener("click", () => {
                     const today = dateKey();
-                    commit(habits.map(item => item.id !== habit.id ? item : {...item,
+                    if (commit(habits.map(item => item.id !== habit.id ? item : {...item,
                         completions: item.completions.includes(today)
-                            ? item.completions.filter(date => date !== today) : [...item.completions, today]}));
+                            ? item.completions.filter(date => date !== today) : [...item.completions, today]}))) {
+                        root.querySelector(`[data-habit-complete="${habit.id}"]`)?.focus({preventScroll: true});
+                    }
                 });
                 row.querySelector(".edit-button").addEventListener("click", () => {
                     const name = prompt("Rename habit:", habit.name);
@@ -2294,7 +2297,7 @@ mountTool('habits', function(root) {
                 showStatus("Cannot add a habit: the ID limit has been reached.", true);
                 return;
             }
-            if (commit([...habits, {id, name, created: dateKey(), completions: []}])) input.value = "";
+            if (commit([...habits, {id, name, created: dateKey(), completions: []}])) { input.value = ""; input.focus(); }
         }
 
         async function importFile(event) {
