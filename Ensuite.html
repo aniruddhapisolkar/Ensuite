@@ -3651,7 +3651,7 @@ function openTaskDialog(){
  form.elements.deadline.value=day+'T'+(form.elements.deadline.value.slice(11)||'17:00');
  applyDialogDraft(form,loadDialogDrafts().task);
  if(quickName)form.elements.name.value=quickName;
- if(quickDuration!==null)form.elements.duration.value=quickDuration;
+ if(quickDuration!==null&&quickName)form.elements.duration.value=quickDuration;
  syncTaskKind(form);syncRepeat(form);$('task-dialog').showModal();
  (form.elements.kind.value==='timed'?form.elements.name:form.elements.checklist_text).focus();
 }
