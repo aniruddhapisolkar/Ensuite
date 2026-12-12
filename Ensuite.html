@@ -2501,7 +2501,7 @@ mountTool('focus', function(root) {
   }
   function lockTimerInputs(locked) { configInputs.forEach(input=>input.disabled=locked); }
   function updateTimerConfig() {
-    if (timer.status==='running' || timer.status==='paused') return;
+    if (timer.status==='running' || timer.status==='paused') { saveFocusSettings(); return; }
     timer.status='idle'; timer.config=readTimerConfig(); timer.elapsed=0; timer.phaseKey='';saveFocusSettings();
     $('pomodoro-message').textContent=timer.config?'Session ready.':'Use 0.1–1,440 minutes and 1–999 whole cycles.';
     configInputs.forEach(input=>input.setAttribute('aria-invalid',String(input.value!=='' && input.value!=='0' && (!input.checkValidity() || input.valueAsNumber<=0))));
@@ -2557,8 +2557,8 @@ mountTool('focus', function(root) {
     } else if(timer.status==='paused') { timer.startedAt=now; timer.status='running'; }
     else if(timer.status==='idle') {
       const config=readTimerConfig(); if(!config) { openSettings('pomodoro-settings'); return; }
-      timer.config=config; timer.elapsed=0; timer.startedAt=now; timer.status='running'; lockTimerInputs(true);
-      $('pomodoro-message').textContent='Session in progress. Reset to change these values.';
+      timer.config=config; timer.elapsed=0; timer.startedAt=now; timer.status='running';
+      $('pomodoro-message').textContent='Session in progress. Changes apply to the next session.';
     }
     saveTimerState();
     renderTimer(now);
@@ -2734,7 +2734,7 @@ mountTool('focus', function(root) {
       toast('Defaults restored.');
     });
     if(loadTimerState()){
-      if(timer.status==='running'||timer.status==='paused'){lockTimerInputs(true);$('pomodoro-message').textContent='Session in progress. Reset to change these values.';}
+      if(timer.status==='running'||timer.status==='paused'){$('pomodoro-message').textContent='Session in progress. Changes apply to the next session.';}
       else $('pomodoro-message').textContent='Session complete. Reset to start another session.';
       renderTimer();
     }else updateTimerConfig();
