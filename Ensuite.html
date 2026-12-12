@@ -2168,6 +2168,7 @@ mountTool('habits', function(root) {
         let backupJSON = null;
         let storageAvailable = true;
         let loadBlocked = false;
+        let renderedDay = null;
         const status = root.getElementById("storage-status");
 
         function dateKey(date = new Date()) {
@@ -2245,6 +2246,7 @@ mountTool('habits', function(root) {
         }
 
         function render() {
+            renderedDay = dateKey();
             root.getElementById('habit-date').textContent = new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'});
             root.getElementById('habit-summary').textContent = `${habits.filter(h => h.completions.includes(dateKey())).length} / ${habits.length} today`;
             const list = root.getElementById("habit-list");
@@ -2382,9 +2384,10 @@ mountTool('habits', function(root) {
         root.getElementById("import-button").addEventListener("click", () => root.getElementById("import-file").click());
         root.getElementById("import-file").addEventListener("change", importFile);
         root.getElementById("export-button").addEventListener("click", exportFile);
-        // Recompute today's completion and streak when returning or crossing midnight.
-        document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
-        setInterval(render, 60000);
+        // Recompute today's completion and streak only when the date actually changes.
+        function renderIfNewDay() { if (dateKey() !== renderedDay) render(); }
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) renderIfNewDay(); });
+        setInterval(renderIfNewDay, 60000);
         initialize();
 
 });
