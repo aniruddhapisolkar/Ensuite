@@ -1008,6 +1008,10 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
 .embed-header a{margin-right:auto;white-space:nowrap}
 .spotify-playback{display:flex;align-items:center;gap:5px;min-width:70px;font-size:10px}
 .spotify-playback .icon{width:16px;height:16px}
+.spotify-player.spotify-connected .spotify-loaded{height:auto}
+.spotify-player.spotify-connected .spotify-embed-host{display:none}
+.spotify-connected-note{padding:2px 12px 12px;font-size:10px;line-height:1.6;color:var(--muted)}
+#spotify-client-id{flex:1;min-width:160px}
 
 .spotify-preference{display:flex;align-items:center;gap:10px;line-height:1.6;margin-top:16px;cursor:pointer}
 .spotify-preference input[type="checkbox"]{width:16px;min-height:16px;height:16px;padding:0;margin:0;flex-shrink:0;accent-color:#bebebe}
@@ -1066,6 +1070,7 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
             <div id="spotify-frame-slot"></div>
             <div class="spotify-placeholder"><span id="spotify-loading-label">Loading Spotify…</span><button id="spotify-retry" class="soft-button" hidden>Retry</button></div>
           </div>
+          <div id="spotify-connected-note" class="spotify-connected-note" hidden>Connected — music plays on your Spotify device.</div>
         </div>
         <div id="spotify-details" class="spotify-details" role="dialog" aria-labelledby="spotify-title" inert>
           <div class="row spread player-heading"><h2 id="spotify-title">Music</h2><button id="spotify-collapse" class="icon-button" aria-label="Close music options"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -1076,7 +1081,7 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
           </form>
           <p id="spotify-message" class="inline-message" role="status"></p>
           <div class="row spotify-actions"><a id="spotify-open" class="spotify-open" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">Open Spotify <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a><button id="spotify-remove" class="text-button small" hidden>Remove player</button></div>
-          <p class="spotify-note">If playback is limited to a preview, open Spotify to keep listening.</p>
+          <p class="spotify-note" id="spotify-preview-note">Full songs need Spotify Premium signed in in this browser (allow third-party cookies), or Spotify connected in Settings. Otherwise Spotify plays a 30-second preview of each song.</p>
         </div>
       </section>
       <button id="settings-trigger" class="settings-trigger" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settings-dialog"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
@@ -1118,6 +1123,11 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
         <p id="spotify-status" class="small" role="status">No music added yet.</p>
         <div class="row"><button id="spotify-settings-choose" class="soft-button">Choose music</button><a id="spotify-settings-open" class="spotify-open" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">Open Spotify</a></div>
         <button id="spotify-settings-clear" class="text-button small" disabled>Clear player</button>
+        <label for="spotify-client-id">Spotify Client ID, for full songs</label>
+        <div class="row url-row"><input id="spotify-client-id" type="text" placeholder="Client ID from developer.spotify.com" autocomplete="off" spellcheck="false" aria-describedby="spotify-account-status spotify-account-note"><button id="spotify-connect" class="soft-button" type="button">Connect Spotify</button></div>
+        <p id="spotify-account-status" class="small" role="status">Not connected. The embed above plays 30-second previews unless you are signed in to Spotify Premium in this browser.</p>
+        <button id="spotify-disconnect" class="text-button small" hidden>Disconnect Spotify</button>
+        <p id="spotify-account-note" class="small section-note">Optional, for full songs with Premium: create a free app at developer.spotify.com, add this page's web address as a Redirect URI (serve over http://127.0.0.1 or https, not file://), paste its Client ID, then Connect.</p>
         <label class="spotify-preference" for="spotify-remember"><input id="spotify-remember" type="checkbox" checked>Remember my Spotify link</label>
         <p id="spotify-storage-note" class="small section-note">Your link is saved in this browser. Clear player to forget it.</p>
       </section>
@@ -2447,10 +2457,12 @@ mountTool('focus', function(root) {
 
   'use strict';
   // ── Configuration ─────────────────────────────────────────────────────────
-  /* Spotify's official iFrame API supplies play/pause and playback state.
-     No Client ID, OAuth, secrets, or tokens are required. Spotify controls
-     playback availability and previews. Its cross-origin embed does not expose
-     audio samples: the small wave indicates playback, not amplitude or beats.
+  /* Two playback paths. Default: Spotify's official iFrame API embed, which
+     plays full songs only for a Premium user signed in to spotify.com in this
+     browser (third-party cookies allowed) and 30-second previews otherwise.
+     Optional: OAuth (PKCE, no secret) + Web API Connect playback to the user's
+     own Spotify device, which plays full songs for Premium regardless of embed
+     cookies. No code can bypass Spotify's preview rule for other listeners.
      Docs: https://developer.spotify.com/documentation/embeds/references/iframe-api
   */
   // Publicly licensed original recordings. Credits remain visible in Settings.
@@ -2472,7 +2484,10 @@ mountTool('focus', function(root) {
   const defaultBackground = $('background-a').getAttribute('src');
   const ambient = {key:'',audio:null,playing:false,loading:false,generation:0,volume:0.35,fadeFrame:0};
   const SPOTIFY_STORAGE_KEY='ensuite.tempo.spotify.v1';
-  const spotify = {item:null,iframe:null,controller:null,generation:0,loadTimeout:0,status:'empty',remember:true,paused:true,buffering:false};
+  const SPOTIFY_ACCOUNT_KEY='ensuite.tempo.spotify.account.v1';
+  const SPOTIFY_CLIENT_ID_KEY='ensuite.tempo.spotify.clientId.v1';
+  const SPOTIFY_SCOPES='user-read-playback-state user-modify-playback-state';
+  const spotify = {item:null,iframe:null,controller:null,generation:0,loadTimeout:0,status:'empty',remember:true,paused:true,buffering:false,preview:false,account:null};
   let toastTimeout = 0, closingTimeout = 0, settingsReturnFocus = null;
   function setButtonIcon(button, icon) { button.querySelector('use').setAttribute('href','#i-'+icon); }
   function toast(message) {
@@ -2697,19 +2712,131 @@ mountTool('focus', function(root) {
       loadSpotifyEmbed(null,false,true);
     }
   }
+  // ── Spotify account: OAuth PKCE + Web API Connect, for full Premium playback ──
+  // shortcut: needs a user-supplied Client ID and an http(s) page URL, so it cannot
+  // work from file://; the embed + browser sign-in path stays as the fallback there.
+  function spotifyRedirectUri(){ return location.origin&&location.origin!=='null'?location.origin+location.pathname:''; }
+  function spotifyBase64Url(bytes){ return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+  function loadSpotifyAccount(){
+    try { const saved=JSON.parse(localStorage.getItem(SPOTIFY_ACCOUNT_KEY)||'null');
+      if(saved&&saved.accessToken&&saved.clientId) spotify.account=saved;
+      const clientId=saved?.clientId||localStorage.getItem(SPOTIFY_CLIENT_ID_KEY)||'';
+      if(clientId&&$('spotify-client-id')) $('spotify-client-id').value=clientId;
+    } catch { /* Storage unavailable: stay in embed mode. */ }
+  }
+  function saveSpotifyAccount(){
+    try { if(spotify.account) localStorage.setItem(SPOTIFY_ACCOUNT_KEY,JSON.stringify(spotify.account)); else localStorage.removeItem(SPOTIFY_ACCOUNT_KEY); } catch { /* Session only. */ }
+  }
+  function clearSpotifyAccount(){ spotify.account=null; saveSpotifyAccount(); }
+  function updatePreviewNote(){
+    const note=$('spotify-preview-note'); if(!note) return;
+    if(spotify.account) note.textContent='Connected: Play sends full songs to your Spotify device. The in-page preview player is off.';
+    else if(spotify.preview) note.textContent='Spotify is giving you a 30-second preview. For full songs, sign in to Spotify Premium in this browser and allow third-party cookies, or connect Spotify in Settings.';
+    else note.textContent='Full songs need Spotify Premium signed in in this browser (allow third-party cookies), or Spotify connected in Settings. Otherwise Spotify plays a 30-second preview of each song.';
+  }
+  function renderSpotifyAccount(message){
+    const connected=Boolean(spotify.account);
+    $('spotify-player').classList.toggle('spotify-connected',connected);
+    $('spotify-connected-note').hidden=!connected;
+    $('spotify-disconnect').hidden=!connected;
+    $('spotify-connect').textContent=connected?'Reconnect Spotify':'Connect Spotify';
+    if(connected&&spotify.item) $('spotify-toggle').disabled=false;
+    $('spotify-account-status').textContent=message||(connected?'Connected. Press Play and full songs play on your Spotify device (Premium).':'Not connected. The embed plays 30-second previews unless you are signed in to Spotify Premium in this browser.');
+    updatePreviewNote();
+  }
+  async function connectSpotify(){
+    const clientId=$('spotify-client-id').value.trim();
+    if(!/^[0-9a-f]{32}$/i.test(clientId)){ renderSpotifyAccount('Paste the 32-character Client ID from your Spotify app before connecting.'); $('spotify-client-id').focus(); return; }
+    const redirectUri=spotifyRedirectUri();
+    if(!redirectUri){ renderSpotifyAccount('This page is open as a file, so Spotify cannot send you back here. Serve Ensuite over http://127.0.0.1 or https to connect, or sign in to Spotify Premium in this browser and use the embed.'); toast('Connect needs an http(s) page address, not a file.'); return; }
+    try { localStorage.setItem(SPOTIFY_CLIENT_ID_KEY,clientId); } catch { /* Client ID is re-entered next time. */ }
+    const verifier=spotifyBase64Url(crypto.getRandomValues(new Uint8Array(64)));
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+    const state=spotifyBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+    try { sessionStorage.setItem('ensuite.tempo.spotify.pkce',JSON.stringify({verifier,state,clientId,redirectUri})); }
+    catch { renderSpotifyAccount('Browser session storage is unavailable, so sign-in cannot finish. Use the signed-in embed instead.'); return; }
+    const query=new URLSearchParams({response_type:'code',client_id:clientId,redirect_uri:redirectUri,scope:SPOTIFY_SCOPES,code_challenge_method:'S256',code_challenge:spotifyBase64Url(new Uint8Array(digest)),state});
+    location.href='https://accounts.spotify.com/authorize?'+query;
+  }
+  async function handleSpotifyRedirect(){
+    const params=new URLSearchParams(location.search), code=params.get('code'), state=params.get('state'), error=params.get('error');
+    if(!code&&!error) return;
+    let pending=null; try { pending=JSON.parse(sessionStorage.getItem('ensuite.tempo.spotify.pkce')||'null'); sessionStorage.removeItem('ensuite.tempo.spotify.pkce'); } catch { /* Fall through to the mismatch message. */ }
+    const clean=()=>{ try { history.replaceState({},'',spotifyRedirectUri()||location.pathname); } catch { /* Keep the URL; a retry re-enters here. */ } };
+    if(error){ renderSpotifyAccount('Spotify connection was cancelled ('+error+'). The embed still works.'); clean(); return; }
+    if(!pending||pending.state!==state){ renderSpotifyAccount('Spotify sign-in could not be verified. Connect again.'); clean(); return; }
+    try {
+      const response=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:pending.redirectUri,client_id:pending.clientId,code_verifier:pending.verifier})});
+      if(!response.ok) throw new Error('token exchange failed');
+      const data=await response.json();
+      spotify.account={clientId:pending.clientId,accessToken:data.access_token,refreshToken:data.refresh_token||'',expiresAt:Date.now()+(data.expires_in||3600)*1000};
+      saveSpotifyAccount();
+      try { localStorage.setItem(SPOTIFY_CLIENT_ID_KEY,pending.clientId); } catch { /* Saved in the account above. */ }
+      renderSpotifyAccount('Connected. Press Play and music plays in full on your Spotify device.');
+      toast('Spotify connected.');
+    } catch { renderSpotifyAccount('Spotify connection failed. Check the Client ID and Redirect URI in your Spotify app, then connect again.'); }
+    clean();
+  }
+  async function spotifyAccessToken(){
+    const account=spotify.account; if(!account) return null;
+    if(account.expiresAt>Date.now()+60000) return account.accessToken;
+    try {
+      const response=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',refresh_token:account.refreshToken,client_id:account.clientId})});
+      if(!response.ok) throw new Error('refresh failed');
+      const data=await response.json();
+      account.accessToken=data.access_token; if(data.refresh_token) account.refreshToken=data.refresh_token; account.expiresAt=Date.now()+(data.expires_in||3600)*1000;
+      saveSpotifyAccount(); return account.accessToken;
+    } catch { clearSpotifyAccount(); renderSpotifyAccount('Spotify session expired. Connect again for full songs.'); return null; }
+  }
+  async function toggleConnectedPlayback(){
+    const item=spotify.item; if(!item) return;
+    const token=await spotifyAccessToken(); if(!token){ toast('Spotify is not connected. Connect it in Settings for full songs.'); if(spotify.item&&!spotify.account){ $('spotify-link').value=spotify.item.url; loadSpotifyEmbed(null,true); } return; }
+    const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+    renderSpotifyPlayback(spotify.paused,true);
+    try {
+      if(!spotify.paused){
+        const response=await fetch('https://api.spotify.com/v1/me/player/pause',{method:'PUT',headers});
+        if(response.ok||response.status===204||response.status===404){ renderSpotifyPlayback(true); return; }
+        throw new Error('pause failed: '+response.status);
+      }
+      const uri='spotify:'+item.type+':'+item.id;
+      const body=JSON.stringify(item.type==='track'||item.type==='episode'?{uris:[uri]}:{context_uri:uri});
+      let response=await fetch('https://api.spotify.com/v1/me/player/play',{method:'PUT',headers,body});
+      if(response.status===404){
+        const devices=await (await fetch('https://api.spotify.com/v1/me/player/devices',{headers})).json().catch(()=>({}));
+        const deviceId=devices.devices?.[0]?.id;
+        if(deviceId) response=await fetch('https://api.spotify.com/v1/me/player/play?device_id='+encodeURIComponent(deviceId),{method:'PUT',headers,body});
+      }
+      if(response.ok||response.status===204){ renderSpotifyPlayback(false); renderSpotifyAccount('Playing on your Spotify device.'); return; }
+      const message=response.status===403?'Spotify refused playback. Full playback needs Spotify Premium on this account.':response.status===404?'Open Spotify on your phone, desktop, or web player once, then press Play again.':response.status===401?'Spotify session expired. Connect again in Settings.':'Spotify playback failed ('+response.status+'). Try again.';
+      if(response.status===401){ clearSpotifyAccount(); }
+      renderSpotifyAccount(message); toast(message); renderSpotifyPlayback(true);
+      if(response.status===401&&spotify.item){ $('spotify-link').value=spotify.item.url; loadSpotifyEmbed(null,true); renderSpotifyAccount(message); }
+    } catch { toast('Could not control Spotify playback. Check your connection and try again.'); renderSpotifyPlayback(spotify.paused); }
+  }
+  function disconnectSpotify(){
+    clearSpotifyAccount(); spotify.preview=false; spotify.paused=true; renderSpotifyPlayback(true);
+    renderSpotifyAccount('Disconnected. The embed plays previews unless you are signed in to Spotify Premium in this browser.');
+    if(spotify.item){ $('spotify-link').value=spotify.item.url; loadSpotifyEmbed(null,true); }
+  }
   let spotifyApi=null,spotifyApiPromise=null;
   function getSpotifyApi() {
+    // Cache on window: this closure is recreated if the tool remounts, and a
+    // re-appended API script is the flaky path that left the player at a timeout.
     if(spotifyApi) return Promise.resolve(spotifyApi);
+    if(window.__ensuiteSpotifyApi){ spotifyApi=window.__ensuiteSpotifyApi; return Promise.resolve(spotifyApi); }
     if(spotifyApiPromise) return spotifyApiPromise;
+    if(window.__ensuiteSpotifyApiPromise){ spotifyApiPromise=window.__ensuiteSpotifyApiPromise; return spotifyApiPromise; }
     spotifyApiPromise=new Promise((resolve,reject)=>{
       const script=document.createElement('script');
-      const timeout=setTimeout(()=>fail(),8000);
-      function fail() { clearTimeout(timeout); script.remove(); spotifyApiPromise=null; reject(new Error('Spotify API unavailable')); }
-      window.onSpotifyIframeApiReady=api=>{ spotifyApi=api; clearTimeout(timeout); resolve(api); };
+      const timeout=setTimeout(()=>fail(),15000);
+      function fail() { clearTimeout(timeout); script.remove(); if(window.__ensuiteSpotifyApiPromise===spotifyApiPromise) delete window.__ensuiteSpotifyApiPromise; spotifyApiPromise=null; reject(new Error('Spotify API unavailable')); }
+      window.onSpotifyIframeApiReady=api=>{ spotifyApi=api; window.__ensuiteSpotifyApi=api; clearTimeout(timeout); resolve(api); };
       script.src='https://open.spotify.com/embed/iframe-api/v1'; script.async=true;
       script.addEventListener('error',fail,{once:true});
       document.head.append(script);
     });
+    window.__ensuiteSpotifyApiPromise=spotifyApiPromise;
     return spotifyApiPromise;
   }
   function renderSpotifyPlayback(paused=true,buffering=false) {
@@ -2730,18 +2857,29 @@ mountTool('focus', function(root) {
     const slot=$('spotify-frame-slot');
     const current=()=>generation===spotify.generation;
     function loaded() { if(current()) { clearTimeout(spotify.loadTimeout); renderSpotifyStatus('loaded'); } }
+    let frameObserver=null;
     function configureFrame(iframe) {
+      if(iframe.dataset.ensuiteConfigured) return;
+      iframe.dataset.ensuiteConfigured='1';
       spotify.iframe=iframe; iframe.title='Spotify '+item.type+' player';
       iframe.width='100%'; iframe.height='152';
+      // encrypted-media is load-bearing: without it Spotify only streams previews.
       iframe.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-      iframe.allowFullscreen=true; iframe.referrerPolicy='no-referrer';
+      // Match Spotify's own embed policy instead of the page-wide no-referrer meta.
+      iframe.allowFullscreen=true; iframe.referrerPolicy='strict-origin-when-cross-origin';
       // Navigation can complete even if playback events are unavailable.
       // Keep Spotify's native controls accessible independently of the API.
       iframe.addEventListener('load',loaded);
       iframe.addEventListener('error',()=>{if(current()) {clearTimeout(spotify.loadTimeout);renderSpotifyStatus('error');}});
     }
+    function ensureFrame() {
+      const iframe=slot.querySelector('iframe');
+      if(iframe){ configureFrame(iframe); frameObserver?.disconnect(); frameObserver=null; return true; }
+      return false;
+    }
     function nativeFallback() {
       if(!current()) return;
+      frameObserver?.disconnect(); frameObserver=null;
       releaseSpotifyController();
       const iframe=document.createElement('iframe'); configureFrame(iframe);
       iframe.src='https://open.spotify.com/embed/'+item.type+'/'+item.id+'?utm_source=generator&theme=0';
@@ -2758,8 +2896,9 @@ mountTool('focus', function(root) {
         api.createController(mount,{url:item.url+'?theme=0',width:'100%',height:152},controller=>{
           if(!current()) { controller.destroy(); return; }
           spotify.controller=controller;
-          const iframe=slot.querySelector('iframe');
-          if(iframe) configureFrame(iframe);
+          // The API may insert its iframe after this callback; watch for it so
+          // encrypted-media/referrer are set once, instead of only if it is already there.
+          if(!ensureFrame()){ frameObserver=new MutationObserver(()=>{ if(!current()){ frameObserver?.disconnect(); frameObserver=null; return; } ensureFrame(); }); frameObserver.observe(slot,{childList:true,subtree:true}); }
           controller.addListener('ready',()=>{
             if(!current()) return;
             loaded(); $('spotify-toggle').disabled=false; $('spotify-toggle').title='Play or pause Spotify';
@@ -2767,6 +2906,12 @@ mountTool('focus', function(root) {
           controller.addListener('playback_update',event=>{
             if(!current()||typeof event.data?.isPaused!=='boolean') return;
             renderSpotifyPlayback(event.data.isPaused,Boolean(event.data.isBuffering));
+            // Previews report a ~30s duration (full tracks report their real length).
+            const duration=event.data.duration;
+            if(typeof duration==='number'&&duration>0&&duration<=30000&&!spotify.preview){
+              spotify.preview=true; updatePreviewNote();
+              toast('This is a 30-second Spotify preview. Sign in to Spotify Premium in this browser, or connect Spotify in Settings, for full songs.');
+            }
           });
         });
       } catch { nativeFallback(); }
@@ -2791,7 +2936,7 @@ mountTool('focus', function(root) {
     $('spotify-embed-host').setAttribute('aria-busy',String(status==='loading'));
     $('spotify-retry').hidden=!failed;
     $('spotify-loading-label').textContent=failed?'Player unavailable':'Loading Spotify…';
-    const messages={empty:'No music added yet.',loading:'Loading Spotify…',loaded:'Music is ready in the corner player.',error:'The player couldn’t load. Try again or open Spotify.',slow:'Spotify is taking a while. Try again or open Spotify.'};
+    const messages={empty:'No music added yet.',loading:'Loading Spotify…',loaded:spotify.account?'Connected: Play sends full songs to your Spotify device.':'Music is ready in the corner player.',error:'The player couldn’t load. Try again or open Spotify.',slow:'Spotify is taking a while. Try again or open Spotify.'};
     $('spotify-status').textContent=messages[status];
   }
   function loadSpotifyEmbed(event,force=false,restoring=false) {
@@ -2804,18 +2949,20 @@ mountTool('focus', function(root) {
     if(!force&&spotify.item?.url===item.url&&!['error','slow'].includes(spotify.status)) { closeSpotifyOptions(true); return; }
     clearTimeout(spotify.loadTimeout); const generation=++spotify.generation;
     releaseSpotifyController();
-    spotify.item=item;
+    spotify.item=item; spotify.preview=false; spotify.paused=true; renderSpotifyPlayback(true);
     $('spotify-frame-slot').replaceChildren(); renderSpotifyStatus('loading');
     $('spotify-player').classList.add('has-music'); $('spotify-add').inert=true; $('spotify-loaded').inert=false;
     $('spotify-remove').hidden=false; $('spotify-settings-clear').disabled=false;
     ['spotify-header-open','spotify-open','spotify-settings-open'].forEach(id=>$(id).href=item.url);
     if(!restoring) saveSpotifyPreference();
-    mountSpotifyPlayer(item,generation);
+    if(spotify.account){ renderSpotifyStatus('loaded'); renderSpotifyAccount(); $('spotify-toggle').disabled=false; $('spotify-toggle').title='Play on your Spotify device'; }
+    else mountSpotifyPlayer(item,generation);
+    updatePreviewNote();
     closeSpotifyOptions(!restoring);
   }
   function removeSpotifyEmbed() {
     clearTimeout(spotify.loadTimeout); spotify.generation++;
-    releaseSpotifyController(); spotify.item=null;
+    releaseSpotifyController(); spotify.item=null; spotify.preview=false; updatePreviewNote();
     $('spotify-frame-slot').replaceChildren(); $('spotify-player').classList.remove('has-music');
     $('spotify-add').inert=false; $('spotify-loaded').inert=true;
     $('spotify-link').value=''; $('spotify-link').removeAttribute('aria-invalid'); $('spotify-message').textContent=''; $('spotify-remove').hidden=true;
@@ -2854,7 +3001,10 @@ mountTool('focus', function(root) {
     $('spotify-settings-choose').addEventListener('click',()=>closeSettings(()=>expandSpotify(true,true)));
     $('spotify-settings-clear').addEventListener('click',removeSpotifyEmbed);
     $('spotify-remember').addEventListener('change',()=>{spotify.remember=$('spotify-remember').checked;saveSpotifyPreference();});
+    $('spotify-connect').addEventListener('click',connectSpotify);
+    $('spotify-disconnect').addEventListener('click',disconnectSpotify);
     $('spotify-toggle').addEventListener('click',()=>{
+      if(spotify.account){ toggleConnectedPlayback(); return; }
       if(!spotify.controller) return;
       try { spotify.controller.togglePlay(); }
       catch { toast('Use the controls in the Spotify player, or retry loading it.'); }
@@ -2872,7 +3022,9 @@ mountTool('focus', function(root) {
     window.addEventListener('pageshow',()=>renderTimer());
     // Object URLs stay valid in the back/forward cache; the browser frees them
     // on actual document destruction. Revoke overwritten images in applyBackground.
-    updateTimerConfig(); renderAmbient(); renderSpotifyStatus('empty'); expandSpotify(false); restoreSpotifyPreference();
+    updateTimerConfig(); renderAmbient(); renderSpotifyStatus('empty'); expandSpotify(false); loadSpotifyAccount(); renderSpotifyAccount();
+    // Finish an OAuth return first, so a restored link mounts in connected mode.
+    handleSpotifyRedirect().then(()=>restoreSpotifyPreference(),()=>restoreSpotifyPreference());
     // Exactly one heartbeat. Ticks update the view; timestamps own the timeline.
     setInterval(()=>{if(timer.status==='running')renderTimer();},250);
   }
