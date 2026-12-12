@@ -3831,6 +3831,7 @@ $('backup-file').onchange=event=>{
 function catchUp(force=false){if(busy)return;if(force||observedDay!==localDate(new Date()))run(async()=>{const prior=observedDay,now=localDate(new Date());if(prior!==now&&$('day').value===prior){$('day').value=now;if(weekStart===prior)weekStart=now;defaults();}await changed(prior===now?'Schedule is current.':'New day. Unfinished work moved to the next feasible period; deadlines unchanged.');});}
 window.addEventListener('storage',event=>{if(event.key===SlotStore.key&&!busy)run(async()=>{await refresh(false);notice('Schedule updated in another tab.');});});
 window.addEventListener('focus',()=>catchUp(true));
+window.addEventListener('pageshow',()=>catchUp(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)catchUp(true);});
 setInterval(()=>catchUp(),30000);
 root.host.addEventListener('ensuite:activate',()=>catchUp(true));
