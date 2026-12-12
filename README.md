@@ -16,9 +16,7 @@ Add daily habits, mark them complete, and track consecutive-day streaks. Undo to
 
 ## Focus timer
 
-Set work duration, break duration, and cycle count. Start, pause, resume, or reset your session. The timer continues when you switch tools. The timer starts with a plain background. Turn Scene on to display the supplied painting, choose an image or GIF background, use a direct image URL, or restore the original painting. The supplied painting is embedded unchanged and shown at its original color and brightness, with no tint, desaturation, dimming, or blur. The image fills the timer area and may crop to fit the window; compact dark controls provide their own contrast. Ambient recordings include rain, fireplace, river, thunderstorm, crickets, and birds. An optional Spotify player accepts supported Spotify links and remembers your selection after reload.
-
-Spotify decides whether you hear a full song or a 30-second preview, and no code can change that for a signed-out or free listener. For full songs you have two options. **Signed-in embed (no setup):** sign in to Spotify Premium at open.spotify.com in the same browser, allow third-party cookies, then reload the player; the embed then plays full tracks. **Connect Spotify (most reliable):** serve `Ensuite.html` over `http://127.0.0.1` or https (for example `python3 -m http.server 8765` in this folder), create a free app at developer.spotify.com and add the exact page address (for example `http://127.0.0.1:8765/Ensuite.html`) as a Redirect URI, then in Focus → Settings → Spotify paste the app's Client ID and choose **Connect Spotify**. Play then sends full songs to your Spotify device (phone, desktop, or web player; open Spotify there once if prompted). Premium is required for full playback either way. Connecting stores your Spotify tokens only in this browser; use **Disconnect Spotify** to forget them.
+Set work duration, break duration, and cycle count. Start, pause, resume, or reset your session. The timer continues when you switch tools. The timer starts with a plain background. Turn Scene on to display the supplied painting, choose an image or GIF background, use a direct image URL, or restore the original painting. The supplied painting is embedded unchanged and shown at its original color and brightness, with no tint, desaturation, dimming, or blur. The image fills the timer area and may crop to fit the window; compact dark controls provide their own contrast. Ambient recordings include rain, fireplace, river, thunderstorm, crickets, and birds. An optional YouTube player accepts public YouTube video and playlist links and remembers your selection after reload. Paste a link (a video Share link, a `youtu.be` link, or a playlist link containing `list=`) and it plays in full with YouTube's own controls. No account, sign-in, or Premium is needed. Playlists must be public; some video owners block embedding, in which case use **Open in YouTube** for that video.
 
 ## Slot
 
@@ -52,7 +50,7 @@ Slot backups include task recurrence rules and occurrence history, permanent wee
 
 ## Offline use
 
-The core tools, fonts, Markdown renderer, and math support are embedded. Spotify, streamed ambient sounds, and remote background URLs require internet. Focus timer settings, custom backgrounds, and ambient selections last for the current page session and reset after reloading. Spotify links persist unless you clear the player or turn off **Remember my Spotify link**.
+The core tools, fonts, Markdown renderer, and math support are embedded. YouTube, streamed ambient sounds, and remote background URLs require internet. Focus timer settings, custom backgrounds, and ambient selections last for the current page session and reset after reloading. YouTube links persist unless you clear the player or turn off **Remember my YouTube link**.
 
 ## Hidden flashcards
 
