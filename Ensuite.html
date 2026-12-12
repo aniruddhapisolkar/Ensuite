@@ -2434,6 +2434,28 @@ mountTool('focus', function(root) {
   // ── Application state and small UI helpers ────────────────────────────────
   const $ = id => root.getElementById(id);
   const timer = {status:'idle',config:null,elapsed:0,startedAt:0,phaseKey:'',lastSeconds:-1};
+  const TIMER_KEY='ensuite-focus-timer-v1';
+  function saveTimerState(){
+    try{
+      if(timer.status==='idle'){localStorage.removeItem(TIMER_KEY);return;}
+      localStorage.setItem(TIMER_KEY,JSON.stringify({status:timer.status,config:timer.config,elapsed:timer.elapsed,startedAt:timer.startedAt}));
+    }catch{}
+  }
+  function loadTimerState(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(TIMER_KEY)||'null');
+      if(!saved||!['running','paused','complete'].includes(saved.status))return false;
+      const c=saved.config;
+      if(!c||!(Number(c.work)>0)||!(Number(c.rest)>0)||!Number.isInteger(Number(c.cycles))||Number(c.cycles)<=0)return false;
+      timer.status=saved.status;
+      timer.config={work:Number(c.work),rest:Number(c.rest),cycles:Number(c.cycles)};
+      timer.elapsed=Number.isFinite(saved.elapsed)?Math.max(0,saved.elapsed):0;
+      timer.startedAt=Number.isFinite(saved.startedAt)?saved.startedAt:0;
+      const inputs=[$('work-duration'),$('break-duration'),$('cycle-count')];
+      inputs[0].value=String(timer.config.work/60000);inputs[1].value=String(timer.config.rest/60000);inputs[2].value=String(timer.config.cycles);
+      return true;
+    }catch{return false;}
+  }
   const background = {active:0,request:0,objectUrls:new Set(),layers:[$('background-a'),$('background-b')]};
   const defaultBackground = $('background-a').getAttribute('src');
   const ambient = {key:'',audio:null,playing:false,loading:false,generation:0,volume:0.35,fadeFrame:0};
@@ -2483,7 +2505,7 @@ mountTool('focus', function(root) {
   function renderTimer(now=Date.now()) {
     const view=timerSnapshot(now);
     if(view.phase==='complete' && timer.status!=='complete') {
-      timer.elapsed=(timer.config.work+timer.config.rest)*timer.config.cycles; timer.status='complete';
+      timer.elapsed=(timer.config.work+timer.config.rest)*timer.config.cycles; timer.status='complete';saveTimerState();
       lockTimerInputs(false); $('pomodoro-message').textContent='Session complete. Reset to start another session.';
       toast('Session complete.');
     }
@@ -2523,9 +2545,10 @@ mountTool('focus', function(root) {
       timer.config=config; timer.elapsed=0; timer.startedAt=now; timer.status='running'; lockTimerInputs(true);
       $('pomodoro-message').textContent='Session in progress. Reset to change these values.';
     }
+    saveTimerState();
     renderTimer(now);
   }
-  function resetTimer() { clearTimeout(toastTimeout); $('toast').classList.remove('visible'); timer.status='idle'; timer.elapsed=0; timer.startedAt=0; timer.phaseKey=''; lockTimerInputs(false); updateTimerConfig(); $('timer-announcement').textContent='Session reset.'; }
+  function resetTimer() { clearTimeout(toastTimeout); $('toast').classList.remove('visible'); timer.status='idle'; saveTimerState(); timer.elapsed=0; timer.startedAt=0; timer.phaseKey=''; lockTimerInputs(false); updateTimerConfig(); $('timer-announcement').textContent='Session reset.'; }
 
   // ── Backgrounds: preload, then crossfade; stale requests cannot win ────────
   async function applyBackground(source,objectUrl=false) {
@@ -2649,7 +2672,12 @@ mountTool('focus', function(root) {
     window.addEventListener('pageshow',()=>renderTimer());
     // Object URLs stay valid in the back/forward cache; the browser frees them
     // on actual document destruction. Revoke overwritten images in applyBackground.
-    updateTimerConfig(); renderAmbient();
+    if(loadTimerState()){
+      if(timer.status==='running'||timer.status==='paused'){lockTimerInputs(true);$('pomodoro-message').textContent='Session in progress. Reset to change these values.';}
+      else $('pomodoro-message').textContent='Session complete. Reset to start another session.';
+      renderTimer();
+    }else updateTimerConfig();
+    renderAmbient();
     // Exactly one heartbeat. Ticks update the view; timestamps own the timeline.
     setInterval(()=>{if(timer.status==='running')renderTimer();},250);
   }
