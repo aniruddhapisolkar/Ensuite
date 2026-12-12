@@ -2276,10 +2276,30 @@ mountTool('habits', function(root) {
                         root.querySelector(`[data-habit-complete="${habit.id}"]`)?.focus({preventScroll: true});
                     }
                 });
-                row.querySelector(".edit-button").addEventListener("click", () => {
-                    const name = prompt("Rename habit:", habit.name);
-                    if (name === null || !name.trim()) return;
-                    commit(habits.map(item => item.id === habit.id ? {...item, name: name.trim()} : item));
+                const editButton = row.querySelector(".edit-button");
+                editButton.dataset.habitEdit = habit.id;
+                editButton.addEventListener("click", () => {
+                    const info = row.querySelector(".habit-info");
+                    info.replaceChildren();
+                    const input = document.createElement("input");
+                    input.type = "text"; input.value = habit.name; input.maxLength = 200;
+                    input.setAttribute("aria-label", "Habit name");
+                    const save = document.createElement("button"); save.type = "button"; save.textContent = "SAVE";
+                    const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = "CANCEL";
+                    const restoreFocus = () => root.querySelector(`[data-habit-edit="${habit.id}"]`)?.focus({preventScroll: true});
+                    const saveRename = () => {
+                        const name = input.value.trim();
+                        if (!name) { input.focus(); input.select(); return; }
+                        if (commit(habits.map(item => item.id === habit.id ? {...item, name} : item))) restoreFocus();
+                    };
+                    save.addEventListener("click", saveRename);
+                    cancel.addEventListener("click", () => { render(); restoreFocus(); });
+                    input.addEventListener("keydown", event => {
+                        if (event.key === "Enter") { event.preventDefault(); saveRename(); }
+                        else if (event.key === "Escape") { event.preventDefault(); render(); restoreFocus(); }
+                    });
+                    info.append(input, save, cancel);
+                    input.focus(); input.select();
                 });
                 row.querySelector(".delete-button").addEventListener("click", () => {
                     if (confirm("Delete this habit?")) commit(habits.filter(item => item.id !== habit.id));
