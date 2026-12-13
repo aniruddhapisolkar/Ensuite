@@ -750,6 +750,7 @@ button:hover{background:#252525;color:white;border-color:#666}
                 <button id="export-button">↓ EXPORT JSON</button>
                 <input id="import-file" type="file" accept=".json,application/json" hidden>
             </div>
+            <div id="import-confirm" hidden><p id="import-confirm-text"></p><div class="backup-actions"><button id="import-confirm-yes" type="button">Replace habits</button><button id="import-confirm-no" type="button">Cancel</button></div></div>
             <p>Changes save in this browser. Export JSON to keep a permanent backup or move devices. Import replaces the current habits.</p>
             <p id="storage-status" role="status" aria-live="polite"></p>
         </section>
@@ -2186,6 +2187,8 @@ mountTool('habits', function(root) {
         let loadBlocked = false;
         let renderedDay = null;
         let undoDelete = null;
+        let undoImport = null;
+        let pendingImport = null;
         const status = root.getElementById("storage-status");
 
         function dateKey(date = new Date()) {
@@ -2289,6 +2292,20 @@ mountTool('habits', function(root) {
                 undo.addEventListener("click", undoHabitDelete);
                 bar.append(label, undo); list.append(bar);
             }
+            if (undoImport) {
+                const bar = document.createElement("div");
+                bar.className = "habit-undo";
+                const label = document.createElement("span"); label.textContent = "Habits replaced by import.";
+                const undo = document.createElement("button"); undo.type = "button"; undo.textContent = "UNDO IMPORT";
+                undo.addEventListener("click", () => {
+                    const pending = undoImport; undoImport = null;
+                    habits = pending.habits; backupJSON = pending.backupJSON; loadBlocked = pending.loadBlocked;
+                    persist(); render();
+                    showStatus("Previous habits restored.");
+                    root.querySelector('[data-habit-complete]')?.focus({preventScroll: true});
+                });
+                bar.append(label, undo); list.append(bar);
+            }
             if (!habits.length) {
                 const empty = document.createElement("div");
                 empty.className = "empty-state";
@@ -2369,13 +2386,15 @@ mountTool('habits', function(root) {
             if (!file) return;
             try {
                 const imported = validateHabits(JSON.parse(await file.text()));
-                if (!confirm(`Import ${imported.length} habit(s)? This replaces all current habits. Export first if you need to keep them.`)) return;
-                habits = imported;
-                undoDelete = null;
-                backupJSON = JSON.stringify(habits);
-                loadBlocked = false;
-                persist();
-                render();
+                pendingImport = imported;
+                const panel = root.getElementById("import-confirm");
+                const text = root.getElementById("import-confirm-text");
+                text.textContent = loadBlocked
+                    ? `Import ${imported.length} habit(s) from this file? The stored data could not be read, so this replaces it.`
+                    : `Import ${imported.length} habit(s)? This replaces your ${habits.length} current habit(s). A copy of the current habits is kept so you can undo the import.`;
+                panel.hidden = false;
+                root.getElementById("import-confirm-no").focus();
+                return;
             } catch (error) {
                 showStatus(`Import failed: ${error.message} Current habits were kept.`, true);
             }
@@ -2425,6 +2444,26 @@ mountTool('habits', function(root) {
         });
         root.getElementById("import-button").addEventListener("click", () => root.getElementById("import-file").click());
         root.getElementById("import-file").addEventListener("change", importFile);
+        root.getElementById("import-confirm-yes").addEventListener("click", () => {
+            if (!pendingImport) return;
+            const imported = pendingImport; pendingImport = null;
+            root.getElementById("import-confirm").hidden = true;
+            if (!loadBlocked && habits.length) undoImport = {habits: validateHabits(JSON.parse(JSON.stringify(habits))), backupJSON, loadBlocked};
+            habits = imported;
+            undoDelete = null;
+            backupJSON = JSON.stringify(habits);
+            loadBlocked = false;
+            persist();
+            render();
+            showStatus("Import complete. Undo is available above the list.");
+            root.querySelector(".habit-undo button")?.focus({preventScroll: true});
+        });
+        root.getElementById("import-confirm-no").addEventListener("click", () => {
+            pendingImport = null;
+            root.getElementById("import-confirm").hidden = true;
+            showStatus("Import cancelled. Current habits were kept.");
+            root.getElementById("import-button").focus();
+        });
         root.getElementById("export-button").addEventListener("click", exportFile);
         // Recompute today's completion and streak only when the date actually changes.
         function renderIfNewDay() { if (dateKey() !== renderedDay) render(); }
