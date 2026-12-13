@@ -1028,7 +1028,7 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
           <div><label for="break-duration">Break</label><input id="break-duration" type="number" min="0" max="1440" step="0.1" value="5" inputmode="decimal" autocomplete="off"><span class="field-unit">minutes</span></div>
           <div><label for="cycle-count">Cycles</label><input id="cycle-count" type="number" min="0" max="999" step="1" value="4" inputmode="numeric" autocomplete="off"><span class="field-unit">work + break</span></div>
         </div>
-        <p id="pomodoro-message" class="small section-note">Set all three values above zero to begin.</p>
+        <p id="pomodoro-message" class="small section-note">Set all three values above zero to begin.</p><p id="pomodoro-next" class="small section-note" role="status"></p>
       </section>
       <section class="settings-section" id="ambient-settings">
         <h3 class="section-heading"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg>Ambient sound</h3>
@@ -2520,10 +2520,16 @@ mountTool('focus', function(root) {
     return valid?{work:Math.round(work*60000),rest:Math.round(rest*60000),cycles}:null;
   }
   function lockTimerInputs(locked) { configInputs.forEach(input=>input.disabled=locked); }
+  function fmtMinutes(ms){const m=ms/60000;return (Math.round(m*10)/10).toString();}
+  function updateNextSessionPreview(){
+    const el=$('pomodoro-next');if(!el)return;
+    const config=readTimerConfig();
+    el.textContent=config?`Next session: ${fmtMinutes(config.work)}m work · ${fmtMinutes(config.rest)}m break · ${config.cycles} cycle${config.cycles===1?'':'s'}`:'';
+  }
   function updateTimerConfig() {
-    if (timer.status==='running' || timer.status==='paused') { saveFocusSettings(); return; }
+    if (timer.status==='running' || timer.status==='paused') { saveFocusSettings(); updateNextSessionPreview(); return; }
     timer.status='idle'; timer.config=readTimerConfig(); timer.elapsed=0; timer.phaseKey='';saveFocusSettings();
-    $('pomodoro-message').textContent=timer.config?'Session ready.':'Use 0.1–1,440 minutes and 1–999 whole cycles.';
+    $('pomodoro-message').textContent=timer.config?'Session ready.':'Use 0.1–1,440 minutes and 1–999 whole cycles.';updateNextSessionPreview();
     configInputs.forEach(input=>input.setAttribute('aria-invalid',String(input.value!=='' && input.value!=='0' && (!input.checkValidity() || input.valueAsNumber<=0))));
     renderTimer();
   }
@@ -2757,7 +2763,7 @@ mountTool('focus', function(root) {
       if(timer.status==='running'||timer.status==='paused'){$('pomodoro-message').textContent='Session in progress. Changes apply to the next session.';}
       else $('pomodoro-message').textContent='Session complete. Reset to start another session.';
       renderTimer();
-    }else updateTimerConfig();
+    }else updateTimerConfig();updateNextSessionPreview();
     if($('ambient-select').value)selectAmbient();
     if(persistedBackground){
       if(persistedBackground.type==='url')$('background-url').value=persistedBackground.value;
