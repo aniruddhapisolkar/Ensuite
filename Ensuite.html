@@ -2437,6 +2437,7 @@ mountTool('focus', function(root) {
   // ── Application state and small UI helpers ────────────────────────────────
   const $ = id => root.getElementById(id);
   const timer = {status:'idle',config:null,elapsed:0,startedAt:0,phaseKey:'',lastSeconds:-1};
+  let restoredFinishAt=0;
   const TIMER_KEY='ensuite-focus-timer-v1';
   function saveTimerState(){
     try{
@@ -2454,6 +2455,7 @@ mountTool('focus', function(root) {
       timer.config={work:Number(c.work),rest:Number(c.rest),cycles:Number(c.cycles)};
       timer.elapsed=Number.isFinite(saved.elapsed)?Math.max(0,saved.elapsed):0;
       timer.startedAt=Number.isFinite(saved.startedAt)?saved.startedAt:0;
+      if(timer.status==='running'){const total=(timer.config.work+timer.config.rest)*timer.config.cycles;const finish=timer.startedAt+(total-timer.elapsed);if(finish>0&&Date.now()>=finish)restoredFinishAt=finish;}
       const inputs=[$('work-duration'),$('break-duration'),$('cycle-count')];
       inputs[0].value=String(timer.config.work/60000);inputs[1].value=String(timer.config.rest/60000);inputs[2].value=String(timer.config.cycles);
       return true;
@@ -2523,7 +2525,7 @@ mountTool('focus', function(root) {
     const view=timerSnapshot(now);
     if(view.phase==='complete' && timer.status!=='complete') {
       timer.elapsed=(timer.config.work+timer.config.rest)*timer.config.cycles; timer.status='complete';saveTimerState();
-      lockTimerInputs(false); $('pomodoro-message').textContent='Session complete. Reset to start another session.';
+      lockTimerInputs(false); $('pomodoro-message').textContent=restoredFinishAt?('Finished at '+new Date(restoredFinishAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' while you were away. Reset to start another session.'):'Session complete. Reset to start another session.';restoredFinishAt=0;
       toast('Session complete.');
     }
     const seconds=Math.ceil(view.remaining/1000), minutes=Math.floor(seconds/60), text=String(minutes).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
