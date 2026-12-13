@@ -3673,6 +3673,18 @@ let state, weekState, upcomingTasks=[], weekStart=null, busy=false, autoNotices=
 let hoursDirty=false, hoursRenderedKey=null, hoursSaveTimer=null, hoursSaving=false;
 let lastSlotRaw=null;
 const SLOT_DRAFT_KEY='slot-dialog-draft-v1';
+const SLOT_CHOICES_KEY='slot-last-choices-v1';
+function loadSlotChoices(){try{const s=JSON.parse(localStorage.getItem(SLOT_CHOICES_KEY)||'null');return s&&typeof s==='object'?s:{};}catch{return{};}}
+function saveSlotChoices(patch){try{localStorage.setItem(SLOT_CHOICES_KEY,JSON.stringify({...loadSlotChoices(),...patch}));}catch{}}
+function applyLastChoices(form){
+ const c=loadSlotChoices();
+ if(['high','medium','low'].includes(c.priority)&&form.elements.priority)form.elements.priority.value=c.priority;
+ if(['deep','shallow'].includes(c.energy)&&form.elements.energy)form.elements.energy.value=c.energy;
+ if(Number.isInteger(c.min_chunk)&&form.elements.min_chunk)form.elements.min_chunk.value=c.min_chunk;
+ if(Number.isInteger(c.max_chunk)&&form.elements.max_chunk)form.elements.max_chunk.value=c.max_chunk;
+ if(typeof c.single_block==='boolean'&&form.elements.single_block)form.elements.single_block.value=String(c.single_block);
+ if(typeof c.deadlineTime==='string'&&/^\d{2}:\d{2}$/.test(c.deadlineTime)&&form.elements.deadline&&form.elements.deadline.value)form.elements.deadline.value=form.elements.deadline.value.slice(0,11)+c.deadlineTime;
+}
 const SLOT_PLACE_KEY='slot-place-v1';
 function validDayString(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T12:00:00');return !Number.isNaN(d.getTime())&&localDate(d)===v;}
 function loadSlotPlace(){try{const s=JSON.parse(localStorage.getItem(SLOT_PLACE_KEY)||'null');if(!s||!validDayString(s.day))return null;const today=localDate(new Date());return {day:s.day<today?today:s.day,view:['day','week','tasks','settings'].includes(s.view)?s.view:'day'};}catch{return null;}}
@@ -3725,7 +3737,7 @@ seriesForm.elements.repeat.checked=true;seriesForm.elements.repeat.closest('labe
 seriesForm.querySelector('button[type=submit]').textContent='Save recurring task';
 const seriesCancel=seriesForm.querySelector('[data-close-task-dialog]');if(seriesCancel){seriesCancel.removeAttribute('data-close-task-dialog');seriesCancel.id='close-series';}else seriesForm.insertAdjacentHTML('beforeend','<button id="close-series" type="button" class="quiet">Cancel</button>');$('series-editor').append(seriesForm);
 const savedSlotPlace=loadSlotPlace();$('day').value=savedSlotPlace?.day||localDate(new Date());weekStart=$('day').value;
-function defaults(){const d=$('day').value;$('task-form').elements.target_date.value=d;root.querySelector('#task-form [name=deadline]').value=d+'T17:00';root.querySelector('#commitment-form [name=start]').value=d+'T12:00';root.querySelector('#commitment-form [name=end]').value=d+'T13:00';}
+function defaults(){const d=$('day').value;$('task-form').elements.target_date.value=d;root.querySelector('#task-form [name=deadline]').value=d+'T'+(typeof loadSlotChoices().deadlineTime==='string'&&/^\d{2}:\d{2}$/.test(loadSlotChoices().deadlineTime)?loadSlotChoices().deadlineTime:'17:00');root.querySelector('#commitment-form [name=start]').value=d+'T12:00';root.querySelector('#commitment-form [name=end]').value=d+'T13:00';}
 function parseQuickMinutes(value){
  const text=String(value??'').trim().toLowerCase();let minutes=null;
  if(/^\d+(?:\.\d+)?$/.test(text))minutes=Number(text);
@@ -3738,14 +3750,14 @@ function openTaskDialog(){
  const form=$('task-form'),day=$('day').value,quickName=$('quick-task-name').value.trim(),quickDuration=parseQuickMinutes($('quick-task-duration').value);
  form.elements.target_date.value=day;
  form.elements.deadline.value=day+'T'+(form.elements.deadline.value.slice(11)||'17:00');
- const taskDraft=loadDialogDrafts().task;const taskDraftRestored=applyDialogDraft(form,taskDraft);showDraftNote(form,taskDraftRestored&&draftHasContent(taskDraft));
+ applyLastChoices(form);const taskDraft=loadDialogDrafts().task;const taskDraftRestored=applyDialogDraft(form,taskDraft);showDraftNote(form,taskDraftRestored&&draftHasContent(taskDraft));
  if(quickName)form.elements.name.value=quickName;
  if(quickDuration!==null&&quickName)form.elements.duration.value=quickDuration;
  syncTaskKind(form);syncRepeat(form);$('task-dialog').showModal();
  (form.elements.kind.value==='timed'?form.elements.name:form.elements.checklist_text).focus();
 }
 function prepareQuickTask(name,duration){
- const form=$('task-form');form.elements.kind.value='timed';form.elements.single_block.value='false';form.elements.priority.value='medium';form.elements.energy.value='deep';form.elements.repeat.checked=false;form.elements.name.value=name;form.elements.duration.value=duration;form.elements.min_chunk.value=Math.min(25,duration);form.elements.max_chunk.value=Math.min(60,duration);syncTaskKind(form);syncRepeat(form);
+ const form=$('task-form');form.elements.kind.value='timed';form.elements.single_block.value='false';const _choices=loadSlotChoices();form.elements.priority.value=['high','medium','low'].includes(_choices.priority)?_choices.priority:'medium';form.elements.energy.value=['deep','shallow'].includes(_choices.energy)?_choices.energy:'deep';form.elements.repeat.checked=false;form.elements.name.value=name;form.elements.duration.value=duration;form.elements.min_chunk.value=Math.min(25,duration);form.elements.max_chunk.value=Math.min(60,duration);syncTaskKind(form);syncRepeat(form);
 }
 function moveDate(amount){if(busy)return;const date=new Date($('day').value+'T12:00:00');date.setDate(date.getDate()+amount*(slotView==='week'?7:1));$('day').value=localDate(date);weekStart=$('day').value;defaults();run(async()=>{await refresh();notice('');});}
 async function api(url,method='GET',data){const result=await SlotStore.request(url,method,data);if(method!=='GET')autoNotices=url==='/api/sync'?[...autoNotices,...(result.notices||[])]:result.notices||[];return result;}
@@ -3875,6 +3887,7 @@ function checklistView(task){
  if(task?.kind!=='checklist')return '';
  return `<p class="checklist-progress">Checklist · ${task.checklist.filter(i=>i.done).length}/${task.checklist.length} done</p><ul class="block-checklist">${task.checklist.map(item=>`<li><label class="check-label"><input type="checkbox" data-check-task="${task.id}" data-check-item="${item.id}" ${item.done?'checked':''}><span>${esc(item.text)}</span></label></li>`).join('')}</ul><p class="hint">Checkmarks track items. Complete records the time block.</p>`;
 }
+{const _quick=loadSlotChoices().quickDuration;if(Number.isInteger(_quick)&&_quick>=1&&_quick<=1440)$('quick-task-duration').value=String(_quick);}
 defaults();run(async()=>{await changed('');});
 $('refresh').onclick=()=>run(async()=>{await refresh();notice('Schedule refreshed.');});
 $('day-prev').onclick=()=>moveDate(-1);
@@ -3884,7 +3897,7 @@ $('day-today').onclick=()=>run(async()=>{weekStart=localDate(new Date());$('day'
 $('quick-task-duration').addEventListener('input',updateQuickDurationHint);updateQuickDurationHint();
 $('quick-task-form').onsubmit=e=>{e.preventDefault();if(busy)return;const name=$('quick-task-name').value.trim(),duration=parseQuickMinutes($('quick-task-duration').value);if(!name||duration===null){if(name&&duration===null){notice('Use whole minutes like 60, 90m, or 1.5h (1–1440 minutes).',true);$('quick-task-duration').focus();$('quick-task-duration').select();}return;}prepareQuickTask(name,duration);quickSubmitting=true;$('task-form').requestSubmit();};
 $('task-options-open').onclick=openTaskDialog;
-$('task-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,fromQuick=quickSubmitting;quickSubmitting=false;run(async()=>{const data=taskData(form),repeating=form.elements.repeat.checked;await api(repeating?'/api/series':'/api/tasks','POST',repeating?{task:data,weekdays:commitmentData(form).weekdays}:data);clearDialogDraft('task');$('task-dialog').close();form.elements.name.value='';form.elements.checklist_text.value='';$('quick-task-name').value='';$('quick-task-name').focus();if(fromQuick){$('quick-task-duration').value=60;updateQuickDurationHint();}if(data.target_date!==$('day').value){$('day').value=data.target_date;defaults();}await changed('Task added for '+data.target_date+'. Schedule updated automatically.');});};
+$('task-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,fromQuick=quickSubmitting;quickSubmitting=false;run(async()=>{const data=taskData(form),repeating=form.elements.repeat.checked;await api(repeating?'/api/series':'/api/tasks','POST',repeating?{task:data,weekdays:commitmentData(form).weekdays}:data);if(!fromQuick)saveSlotChoices({priority:data.priority,energy:data.energy,min_chunk:data.min_chunk,max_chunk:data.max_chunk,single_block:data.single_block,deadlineTime:String(data.deadline||'').slice(11)});clearDialogDraft('task');$('task-dialog').close();form.elements.name.value='';form.elements.checklist_text.value='';$('quick-task-name').value='';$('quick-task-name').focus();if(fromQuick){saveSlotChoices({quickDuration:data.duration});$('quick-task-duration').value=String(data.duration);updateQuickDurationHint();}if(data.target_date!==$('day').value){$('day').value=data.target_date;defaults();}await changed('Task added for '+data.target_date+'. Schedule updated automatically.');});};
 let bulkPreviewTimer=null;
 function updateBulkPreview(){
  const el=$('bulk-preview');if(!el)return;
