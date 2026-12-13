@@ -313,7 +313,7 @@ label{display:block;font-size:11px;color:#aaa;margin:0 0 16px}input,select,texta
 <div id="notice" class="notice" role="status" aria-live="polite"></div>
 <section id="slot-day" class="slot-view" aria-label="Day">
 <div class="day-heading"><div><h2 id="selected-day-title">Your day</h2><button class="text-button" data-slot-view="settings" id="hours-summary">09:00–17:00 · Edit hours</button></div><button id="refresh" class="quiet icon-button" type="button" aria-label="Refresh schedule" title="Refresh schedule">↻</button></div>
-<section class="panel quick-add-panel" aria-label="Quick add task"><form id="quick-task-form" class="quick-task-form"><label class="quick-name">Task<input id="quick-task-name" name="quick_name" required maxlength="200" placeholder="What needs doing?" autocomplete="off"></label><label class="quick-duration">Minutes<input id="quick-task-duration" name="quick_duration" type="text" inputmode="decimal" value="60" required placeholder="60, 90m, 1.5h"></label><button class="primary" type="submit">Add task</button><button id="task-options-open" class="quiet" type="button">Options</button></form></section><section class="panel"><details><summary>Paste multiple tasks</summary><p class="hint">One task per line. Use quotes around names containing commas. Optional last two fields: 25m, 60m.</p><form id="bulk-form"><label>Task name, duration, priority, deadline, energy<textarea id="bulk" required placeholder="Read chapter, 60m, high, 2026-10-01 17:00, deep"></textarea></label><button type="submit">Import all tasks</button></form></details></section>
+<section class="panel quick-add-panel" aria-label="Quick add task"><form id="quick-task-form" class="quick-task-form"><label class="quick-name">Task<input id="quick-task-name" name="quick_name" required maxlength="200" placeholder="What needs doing?" autocomplete="off"></label><label class="quick-duration">Minutes<input id="quick-task-duration" name="quick_duration" type="text" inputmode="decimal" value="60" required placeholder="60, 90m, 1.5h"></label><button class="primary" type="submit">Add task</button><button id="task-options-open" class="quiet" type="button">Options</button></form><p class="hint" id="quick-duration-hint" role="status"></p></section><section class="panel"><details><summary>Paste multiple tasks</summary><p class="hint">One task per line. Use quotes around names containing commas. Optional last two fields: 25m, 60m.</p><form id="bulk-form"><label>Task name, duration, priority, deadline, energy<textarea id="bulk" required placeholder="Read chapter, 60m, high, 2026-10-01 17:00, deep"></textarea></label><button type="submit">Import all tasks</button></form><p class="hint" id="bulk-preview" role="status"></p></details></section>
 <div class="day-grid"><div>
 <dialog id="task-dialog" aria-labelledby="task-dialog-title"><div class="dialog-heading"><div><h2 id="task-dialog-title">Add a task</h2></div><button type="button" class="quiet dialog-close" data-close-task-dialog aria-label="Close">×</button></div><p class="hint" id="task-draft-note" hidden></p><form id="task-form">
 <fieldset class="kind-choice"><legend>Task type</legend><label><input type="radio" name="kind" value="timed" checked><span>Timed task<small>Work with a time estimate</small></span></label><label><input type="radio" name="kind" value="checklist"><span>Checklist block<small>To-dos without item timings</small></span></label></fieldset>
@@ -3826,10 +3826,29 @@ $('day-prev').onclick=()=>moveDate(-1);
 $('day-next').onclick=()=>moveDate(1);
 $('day').onchange=()=>{if(!$('day').value||!$('day').validity.valid){$('day').value=state?.day||localDate(new Date());return;}run(async()=>{weekStart=$('day').value;defaults();await refresh();notice('');});};
 $('day-today').onclick=()=>run(async()=>{weekStart=localDate(new Date());$('day').value=weekStart;defaults();await refresh();notice('Showing today.');});
+$('quick-task-duration').addEventListener('input',updateQuickDurationHint);updateQuickDurationHint();
 $('quick-task-form').onsubmit=e=>{e.preventDefault();if(busy)return;const name=$('quick-task-name').value.trim(),duration=parseQuickMinutes($('quick-task-duration').value);if(!name||duration===null){if(name&&duration===null){notice('Use whole minutes like 60, 90m, or 1.5h (1–1440 minutes).',true);$('quick-task-duration').focus();$('quick-task-duration').select();}return;}prepareQuickTask(name,duration);quickSubmitting=true;$('task-form').requestSubmit();};
 $('task-options-open').onclick=openTaskDialog;
-$('task-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,fromQuick=quickSubmitting;quickSubmitting=false;run(async()=>{const data=taskData(form),repeating=form.elements.repeat.checked;await api(repeating?'/api/series':'/api/tasks','POST',repeating?{task:data,weekdays:commitmentData(form).weekdays}:data);clearDialogDraft('task');$('task-dialog').close();form.elements.name.value='';form.elements.checklist_text.value='';$('quick-task-name').value='';$('quick-task-name').focus();if(fromQuick)$('quick-task-duration').value=60;if(data.target_date!==$('day').value){$('day').value=data.target_date;defaults();}await changed('Task added for '+data.target_date+'. Schedule updated automatically.');});};
-$('bulk-form').onsubmit=e=>{e.preventDefault();run(async()=>{const result=await api('/api/tasks/bulk','POST',{day:$('day').value,text:$('bulk').value});$('bulk').value='';await changed(`${result.ids.length} tasks imported. Schedules updated automatically.`);});};
+$('task-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,fromQuick=quickSubmitting;quickSubmitting=false;run(async()=>{const data=taskData(form),repeating=form.elements.repeat.checked;await api(repeating?'/api/series':'/api/tasks','POST',repeating?{task:data,weekdays:commitmentData(form).weekdays}:data);clearDialogDraft('task');$('task-dialog').close();form.elements.name.value='';form.elements.checklist_text.value='';$('quick-task-name').value='';$('quick-task-name').focus();if(fromQuick){$('quick-task-duration').value=60;updateQuickDurationHint();}if(data.target_date!==$('day').value){$('day').value=data.target_date;defaults();}await changed('Task added for '+data.target_date+'. Schedule updated automatically.');});};
+let bulkPreviewTimer=null;
+function updateBulkPreview(){
+ const el=$('bulk-preview');if(!el)return;
+ const text=$('bulk').value;
+ if(!text.trim()){el.textContent='';return;}
+ let ok=0,total=0;const bad=[];
+ text.split(/\r?\n/).forEach((line,idx)=>{if(!line.trim())return;try{const parsed=SlotCore.parseBulk(line,$('day').value);ok+=parsed.length;total+=parsed.reduce((n,x)=>n+x.duration,0);}catch{bad.push(idx+1);}});
+ el.textContent=`${ok} task${ok===1?'':'s'} ready · ${total}m total`+(bad.length?` · line${bad.length===1?'':'s'} ${bad.slice(0,5).join(', ')}${bad.length>5?'…':''} need fixes`:'')+(ok>100?' · import allows at most 100 tasks':'');
+}
+function scheduleBulkPreview(){clearTimeout(bulkPreviewTimer);bulkPreviewTimer=setTimeout(updateBulkPreview,200);}
+function updateQuickDurationHint(){
+ const el=$('quick-duration-hint');if(!el)return;
+ const raw=$('quick-task-duration').value.trim();
+ if(!raw){el.textContent='';return;}
+ const minutes=parseQuickMinutes(raw);
+ el.textContent=minutes===null?'Use whole minutes like 60, 90m, or 1.5h.':minutes+' minutes';
+}
+$('bulk').addEventListener('input',scheduleBulkPreview);
+$('bulk-form').onsubmit=e=>{e.preventDefault();run(async()=>{const result=await api('/api/tasks/bulk','POST',{day:$('day').value,text:$('bulk').value});$('bulk').value='';updateBulkPreview();await changed(`${result.ids.length} tasks imported. Schedules updated automatically.`);});};
 $('add-window').onclick=()=>{addWindow();markHoursEdited();};
 $('windows-form').addEventListener('input',markHoursEdited);
 $('windows-form').addEventListener('change',markHoursEdited);
