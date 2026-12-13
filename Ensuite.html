@@ -4120,7 +4120,14 @@ taskForm.elements.duration.addEventListener('input',()=>{
  if(Number.isInteger(duration)&&duration>0){taskForm.elements.min_chunk.value=Math.min(25,duration);taskForm.elements.max_chunk.value=Math.min(60,duration);}
 });
 root.host.addEventListener('ensuite:deactivate',()=>{root.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());});
-root.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){const form=e.target.closest('form');if(form&&!busy){e.preventDefault();form.requestSubmit();}}});
+root.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){const form=e.target.closest('form');if(form&&!busy){e.preventDefault();form.requestSubmit();}return;}
+ if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+  if(busy||e.target.closest('input,textarea,select,[contenteditable]'))return;
+  if(root.querySelector('dialog[open]'))return;
+  e.preventDefault();moveDate(e.key==='ArrowLeft'?-1:1);
+ }
+});
 
 });
 
