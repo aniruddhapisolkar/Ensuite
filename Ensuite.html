@@ -4111,6 +4111,8 @@ root.addEventListener('change',event=>{
 });
 const taskForm=$('task-form');let customChunks=false;
 taskForm.elements.target_date.addEventListener('change',()=>{if(taskForm.elements.target_date.value)taskForm.elements.deadline.value=taskForm.elements.target_date.value+(taskForm.elements.deadline.value.slice(10)||'T17:00');});
+$('edit-form').elements.target_date.addEventListener('change',()=>{if($('edit-form').elements.target_date.value)$('edit-form').elements.deadline.value=$('edit-form').elements.target_date.value+($('edit-form').elements.deadline.value.slice(10)||'T17:00');});
+$('series-form').elements.target_date.addEventListener('change',()=>{if($('series-form').elements.target_date.value)$('series-form').elements.deadline.value=$('series-form').elements.target_date.value+($('series-form').elements.deadline.value.slice(10)||'T17:00');});
 ['min_chunk','max_chunk'].forEach(key=>taskForm.elements[key].addEventListener('input',()=>customChunks=true));
 taskForm.elements.duration.addEventListener('input',()=>{
  if(customChunks)return;
