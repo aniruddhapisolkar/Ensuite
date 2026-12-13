@@ -3603,6 +3603,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let state, weekState, upcomingTasks=[], weekStart=null, busy=false, autoNotices=[], quickSubmitting=false;
 let hoursDirty=false, hoursRenderedKey=null, hoursSaveTimer=null, hoursSaving=false;
 const SLOT_DRAFT_KEY='slot-dialog-draft-v1';
+const SLOT_PLACE_KEY='slot-place-v1';
+function validDayString(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T12:00:00');return !Number.isNaN(d.getTime())&&localDate(d)===v;}
+function loadSlotPlace(){try{const s=JSON.parse(localStorage.getItem(SLOT_PLACE_KEY)||'null');if(!s||!validDayString(s.day))return null;const today=localDate(new Date());return {day:s.day<today?today:s.day,view:['day','week','tasks','settings'].includes(s.view)?s.view:'day'};}catch{return null;}}
+function saveSlotPlace(){try{if(!$('day')?.value||typeof slotView==='undefined')return;localStorage.setItem(SLOT_PLACE_KEY,JSON.stringify({day:$('day').value,view:slotView}));}catch{}}
 function loadDialogDrafts(){try{return JSON.parse(localStorage.getItem(SLOT_DRAFT_KEY)||'{}')||{};}catch{return{};}}
 function dialogDraftData(form){
  const data={},els=form.elements;
@@ -3638,7 +3642,7 @@ seriesForm.insertAdjacentHTML('afterbegin','<input name="id" type="hidden"><labe
 seriesForm.elements.repeat.checked=true;seriesForm.elements.repeat.closest('label').hidden=true;
 seriesForm.querySelector('button[type=submit]').textContent='Save recurring task';
 const seriesCancel=seriesForm.querySelector('[data-close-task-dialog]');if(seriesCancel){seriesCancel.removeAttribute('data-close-task-dialog');seriesCancel.id='close-series';}else seriesForm.insertAdjacentHTML('beforeend','<button id="close-series" type="button" class="quiet">Cancel</button>');$('series-editor').append(seriesForm);
-$('day').value=localDate(new Date());
+const savedSlotPlace=loadSlotPlace();$('day').value=savedSlotPlace?.day||localDate(new Date());weekStart=$('day').value;
 function defaults(){const d=$('day').value;$('task-form').elements.target_date.value=d;root.querySelector('#task-form [name=deadline]').value=d+'T17:00';root.querySelector('#commitment-form [name=start]').value=d+'T12:00';root.querySelector('#commitment-form [name=end]').value=d+'T13:00';}
 function parseQuickMinutes(value){
  const text=String(value??'').trim().toLowerCase();let minutes=null;
@@ -3730,7 +3734,7 @@ function render(){
  $('trash').innerHTML=state.trash.length?state.trash.map(t=>`<div class="item"><div class="row"><h3>${esc(t.name)}</h3><button class="quiet" data-restore-task="${t.id}">Restore task</button></div><p>Assigned ${esc(t.target_date)} · ${esc(t.status)}</p></div>`).join(''):'<p class="muted">Trash is empty.</p>';
 }
 let observedDay=localDate(new Date());
-async function refresh(sync=true){if(sync)await api('/api/sync','POST',{day:$('day').value});observedDay=localDate(new Date());state=await api('/api/day?date='+encodeURIComponent($('day').value));weekState=await api('/api/week?date='+encodeURIComponent(weekStart||state.day));upcomingTasks=await api('/api/upcoming?after='+localDate(new Date()));render();}
+async function refresh(sync=true){if(sync)await api('/api/sync','POST',{day:$('day').value});observedDay=localDate(new Date());saveSlotPlace();state=await api('/api/day?date='+encodeURIComponent($('day').value));weekState=await api('/api/week?date='+encodeURIComponent(weekStart||state.day));upcomingTasks=await api('/api/upcoming?after='+localDate(new Date()));render();}
 async function changed(message){await refresh();notice(schedulingMessage({notices:autoNotices},message));autoNotices=[];}
 function formData(form){return Object.fromEntries(new FormData(form));}
 function schedulingMessage(result,message){const notes=[...new Set((result.notices||[]).map(n=>n.message))];return [message,...notes.slice(0,5),...(notes.length>5?[`${notes.length-5} more scheduling warnings are shown with their tasks.`]:[])].filter(Boolean).join('\n');}
@@ -3847,7 +3851,7 @@ setInterval(()=>catchUp(),30000);
 root.host.addEventListener('ensuite:activate',()=>catchUp(true));
 
 
-let slotView='day';
+let slotView=savedSlotPlace?.view||'day';
 function setSlotView(view,focus=true){
  if(!['day','week','tasks','settings'].includes(view))return;
  let reload=false;
@@ -3858,7 +3862,7 @@ function setSlotView(view,focus=true){
   if(reload)defaults();
  }
  if(view!=='day'&&$('task-dialog')?.open)$('task-dialog').close();
- slotView=view;
+ slotView=view;saveSlotPlace();
  for(const name of ['day','week','tasks','settings'])$('slot-'+name).hidden=name!==view;
  $('date-label').textContent=view==='week'?'Starts':'Plan for';
  root.querySelectorAll('.view-nav [data-slot-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.slotView===view)));
@@ -3869,6 +3873,7 @@ root.addEventListener('click',event=>{
  const button=event.target.closest('[data-slot-view]');
  if(button&&!button.disabled&&!button.hasAttribute('data-add-task'))setSlotView(button.dataset.slotView);
 });
+if(slotView!=='day')setSlotView(slotView,false);
 root.addEventListener('invalid',event=>{const details=event.target.closest('details');if(details)details.open=true;},true);
 for(const id of ['task-form','edit-form','series-form']){
  const form=$(id);
