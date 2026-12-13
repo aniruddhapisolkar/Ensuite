@@ -1945,7 +1945,7 @@ mountTool('flashcards', function(root) {
 'use strict';
 // Storage: one atomic snapshot per change, serialized to preserve write order.
 const DB='flashcards-local-v1', STORE='state', KEY='main', DAY=86400000, STEPS=[1,3,7,14,30,60,120], SESSION_KEY='flashcards-session-v1', UNDO_KEY='flashcards-undo-v1', UNDO_TTL=30*86400000, VIEW_KEY='flashcards-place-v1';
-let db, decks=[], view={name:'home'}, session=null, notice='', cardPage=0, hideMode=false, grading=false, submitting=false, storageFailed=false, undoSnapshot=null;
+let db, decks=[], view={name:'home'}, session=null, notice='', cardPage=0, hideMode=false, grading=false, submitting=false, storageFailed=false, undoSnapshot=null, lastDueSig='';
 const PAGE_SIZE=40;
 const app=root.getElementById('app'), fileInput=root.getElementById('import-file');
 const uid=()=>crypto.randomUUID?crypto.randomUUID():'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -2149,7 +2149,20 @@ function grade(kind){
   }finally{grading=false}
 }
 function navigate(name,id){clearTimeout(bulkTimer);notice='';const previous=view;hideMode=false;view={name,id};savePlace();if(['study','cram'].includes(previous.name)&&!(name===previous.name&&id===previous.id))clearSessionState();if(name!=='study'&&name!=='cram'||previous.name!==name||previous.id!==id)session=null;if(name==='deck'&&previous.id!==id)cardPage=0;render();root.host.closest('.workspace-panel').scrollTo(0,0)}
-function render(){if(view.name==='home')home();else if(view.name==='create'||view.name==='add')bulkView();else if(view.name==='deck')deckView();else if(view.name==='study'||view.name==='cram')studyView()}
+function render(){if(view.name==='home')home();else if(view.name==='create'||view.name==='add')bulkView();else if(view.name==='deck')deckView();else if(view.name==='study'||view.name==='cram')studyView();if(view.name==='home'||view.name==='deck')lastDueSig=dueSignature();}
+function dueSignature(){return decks.map(d=>d.id+':'+count(d)).join('|');}
+function refreshDueIfChanged(){
+ if(!['home','deck'].includes(view.name))return;
+ if(app.querySelector('.edit-area,#rename-input'))return;
+ const ae=root.activeElement||document.activeElement;
+ if(ae&&ae.closest&&ae.closest('input,textarea,[contenteditable]'))return;
+ if(dueSignature()===lastDueSig)return;
+ const focusSel=ae&&app.contains(ae)?(ae.dataset.open?`[data-open="${CSS.escape(ae.dataset.open)}"]`:ae.dataset.go?`[data-go="${ae.dataset.go}"]${ae.dataset.id?'[data-id="'+CSS.escape(ae.dataset.id)+'"]':''}`:null):null;
+ render();
+ if(focusSel)app.querySelector(focusSel)?.focus({preventScroll:true});
+}
+root.host.addEventListener('ensuite:activate',refreshDueIfChanged);
+setInterval(()=>{const panel=root.host.closest('.workspace-panel');if(panel&&!panel.hidden)refreshDueIfChanged();},60000);
 // Backups: validate the entire replacement before touching current state.
 function validate(data){if(!Array.isArray(data)||data.length>10000)throw Error('Backup must contain an array of decks.');const ids=new Set();let total=0;return data.map(d=>{if(!d||typeof d.id!=='string'||!d.id||ids.has(d.id)||typeof d.name!=='string'||!d.name.trim()||d.name.length>160||!Array.isArray(d.cards))throw Error('Invalid deck data or duplicate ID.');ids.add(d.id);total+=d.cards.length;if(total>100000)throw Error('Backup contains too many cards.');return {id:d.id,name:d.name,cards:d.cards.map(c=>{if(!c||typeof c.id!=='string'||!c.id||ids.has(c.id)||typeof c.front!=='string'||!c.front.trim()||typeof c.back!=='string'||!c.back.trim()||!Number.isInteger(c.interval)||c.interval<0||c.interval>STEPS.length||typeof c.due!=='number'||!Number.isFinite(c.due)||(c.hidden!==undefined&&typeof c.hidden!=='boolean')||!(c.lastReviewed===null||typeof c.lastReviewed==='number'&&Number.isFinite(c.lastReviewed)))throw Error('Invalid card data or duplicate ID.');ids.add(c.id);return {id:c.id,front:c.front,back:c.back,interval:c.interval,due:c.due,lastReviewed:c.lastReviewed,hidden:c.hidden===true}})}})}
 function exportData(deck=null){
