@@ -2211,6 +2211,8 @@ mountTool('habits', function(root) {
 
         function storageMessage() {
             const needsBackup = JSON.stringify(habits) !== backupJSON;
+            const exportButton = root.getElementById("export-button");
+            if (exportButton) exportButton.textContent = needsBackup ? "↓ EXPORT JSON · BACKUP NEEDED" : "↓ EXPORT JSON";
             showStatus((storageAvailable ? "Saved in this browser. " : "Browser storage unavailable; changes are only in memory. ") +
                 (needsBackup ? "Export JSON to back up these changes." : "Current data matches your last import/export."), !storageAvailable);
         }
