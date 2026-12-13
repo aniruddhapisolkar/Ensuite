@@ -3607,6 +3607,7 @@ const clock=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padSt
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state, weekState, upcomingTasks=[], weekStart=null, busy=false, autoNotices=[], quickSubmitting=false;
 let hoursDirty=false, hoursRenderedKey=null, hoursSaveTimer=null, hoursSaving=false;
+let lastSlotRaw=null;
 const SLOT_DRAFT_KEY='slot-dialog-draft-v1';
 const SLOT_PLACE_KEY='slot-place-v1';
 function validDayString(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T12:00:00');return !Number.isNaN(d.getTime())&&localDate(d)===v;}
@@ -3751,7 +3752,24 @@ function render(){
  $('trash').innerHTML=state.trash.length?state.trash.map(t=>`<div class="item"><div class="row"><h3>${esc(t.name)}</h3><button class="quiet" data-restore-task="${t.id}">Restore task</button></div><p>Assigned ${esc(t.target_date)} · ${esc(t.status)}</p></div>`).join(''):'<p class="muted">Trash is empty.</p>';
 }
 let observedDay=localDate(new Date());
-async function refresh(sync=true){if(sync)await api('/api/sync','POST',{day:$('day').value});observedDay=localDate(new Date());saveSlotPlace();state=await api('/api/day?date='+encodeURIComponent($('day').value));weekState=await api('/api/week?date='+encodeURIComponent(weekStart||state.day));upcomingTasks=await api('/api/upcoming?after='+localDate(new Date()));render();}
+function captureFocusState(){
+ const panel=root.host.closest('.workspace-panel');
+ const scrollTop=panel?panel.scrollTop:0;
+ const ae=document.activeElement||root.activeElement;
+ if(!ae||ae===document.body||!root.contains(ae))return {scrollTop,selector:null};
+ if(ae.id)return {scrollTop,selector:'#'+ae.id};
+ const attrs=Object.entries(ae.dataset||{}).map(([k,v])=>{const kebab=k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase());return '[data-'+kebab+'="'+String(v).replace(/"/g,'')+'"]';}).join('');
+ if(attrs)return {scrollTop,selector:ae.tagName.toLowerCase()+attrs};
+ return {scrollTop,selector:null};
+}
+function restoreFocusState(s){
+ if(!s)return;
+ const panel=root.host.closest('.workspace-panel');if(panel)panel.scrollTop=s.scrollTop;
+ if(!s.selector)return;
+ const el=s.selector.startsWith('#')?root.getElementById(s.selector.slice(1)):root.querySelector(s.selector);
+ if(el&&!el.disabled)el.focus({preventScroll:true});
+}
+async function refresh(sync=true){if(sync)await api('/api/sync','POST',{day:$('day').value});observedDay=localDate(new Date());saveSlotPlace();state=await api('/api/day?date='+encodeURIComponent($('day').value));weekState=await api('/api/week?date='+encodeURIComponent(weekStart||state.day));upcomingTasks=await api('/api/upcoming?after='+localDate(new Date()));try{lastSlotRaw=localStorage.getItem(SlotStore.key);}catch{}render();}
 async function changed(message){await refresh();notice(schedulingMessage({notices:autoNotices},message));autoNotices=[];}
 function formData(form){return Object.fromEntries(new FormData(form));}
 function schedulingMessage(result,message){const notes=[...new Set((result.notices||[]).map(n=>n.message))];return [message,...notes.slice(0,5),...(notes.length>5?[`${notes.length-5} more scheduling warnings are shown with their tasks.`]:[])].filter(Boolean).join('\n');}
@@ -3859,8 +3877,17 @@ $('backup-file').onchange=event=>{
   await SlotStore.restore(data);$('edit-dialog').close();$('commitment-dialog').close();await changed('Backup restored. All dates and work history are available.');
  });
 };
-function catchUp(force=false){if(busy||hoursDirty)return;if(force||observedDay!==localDate(new Date()))run(async()=>{const prior=observedDay,now=localDate(new Date());if(prior!==now&&$('day').value===prior){$('day').value=now;if(weekStart===prior)weekStart=now;defaults();}await changed(prior===now?'Schedule is current.':'New day. Unfinished work moved to the next feasible period; deadlines unchanged.');});}
-window.addEventListener('storage',event=>{if(event.key===SlotStore.key&&!busy)run(async()=>{await refresh(false);notice('Schedule updated in another tab.');});});
+function catchUp(force=false){
+ if(busy||hoursDirty)return;
+ const todayNow=localDate(new Date());
+ let rawUnchanged=false;
+ try{rawUnchanged=lastSlotRaw!==null&&localStorage.getItem(SlotStore.key)===lastSlotRaw;}catch{}
+ if(force&&observedDay===todayNow&&rawUnchanged)return;
+ if(!force&&observedDay===todayNow)return;
+ const focusState=captureFocusState();
+ run(async()=>{const prior=observedDay,now=localDate(new Date());if(prior!==now&&$('day').value===prior){$('day').value=now;if(weekStart===prior)weekStart=now;defaults();}await changed(prior===now?'Schedule is current.':'New day. Unfinished work moved to the next feasible period; deadlines unchanged.');}).then(()=>restoreFocusState(focusState));
+}
+window.addEventListener('storage',event=>{if(event.key===SlotStore.key&&!busy&&!hoursDirty){const focusState=captureFocusState();run(async()=>{await refresh(false);notice('Schedule updated in another tab.');}).then(()=>restoreFocusState(focusState));}});
 window.addEventListener('focus',()=>catchUp(true));
 window.addEventListener('pageshow',()=>catchUp(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)catchUp(true);});
