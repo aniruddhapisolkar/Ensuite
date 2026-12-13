@@ -3718,7 +3718,7 @@ function dialogDraftData(form){
  return data;
 }
 function saveDialogDraft(form){try{const all=loadDialogDrafts();all[form.id==='edit-form'?'edit':'task']=dialogDraftData(form);localStorage.setItem(SLOT_DRAFT_KEY,JSON.stringify(all));}catch{}}
-function clearDialogDraft(key){suppressDraftCapture[key]=true;try{const all=loadDialogDrafts();delete all[key];localStorage.setItem(SLOT_DRAFT_KEY,JSON.stringify(all));}catch{}}
+function clearDialogDraft(key){const dlg=$(key==='task'?'task-dialog':'edit-dialog');if(dlg&&dlg.open)suppressDraftCapture[key]=true;try{const all=loadDialogDrafts();delete all[key];localStorage.setItem(SLOT_DRAFT_KEY,JSON.stringify(all));}catch{}}
 function applyDialogDraft(form,data){
  if(!data||typeof data!=='object')return false;
  const els=form.elements;
