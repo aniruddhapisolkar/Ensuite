@@ -313,7 +313,7 @@ label{display:block;font-size:11px;color:#aaa;margin:0 0 16px}input,select,texta
 <div id="notice" class="notice" role="status" aria-live="polite"></div>
 <section id="slot-day" class="slot-view" aria-label="Day">
 <div class="day-heading"><div><h2 id="selected-day-title">Your day</h2><button class="text-button" data-slot-view="settings" id="hours-summary">09:00–17:00 · Edit hours</button></div><button id="refresh" class="quiet icon-button" type="button" aria-label="Refresh schedule" title="Refresh schedule">↻</button></div>
-<section class="panel quick-add-panel" aria-label="Quick add task"><form id="quick-task-form" class="quick-task-form"><label class="quick-name">Task<input id="quick-task-name" name="quick_name" required maxlength="200" placeholder="What needs doing?" autocomplete="off"></label><label class="quick-duration">Minutes<input id="quick-task-duration" name="quick_duration" type="text" inputmode="decimal" value="60" required placeholder="60, 90m, 1.5h"></label><button class="primary" type="submit">Add task</button><button id="task-options-open" class="quiet" type="button">Options</button></form><p class="hint" id="quick-duration-hint" role="status"></p></section><section class="panel"><details><summary>Paste multiple tasks</summary><p class="hint">One task per line. Use quotes around names containing commas. Optional last two fields: 25m, 60m.</p><form id="bulk-form"><label>Task name, duration, priority, deadline, energy<textarea id="bulk" required placeholder="Read chapter, 60m, high, 2026-10-01 17:00, deep"></textarea></label><button type="submit">Import all tasks</button></form><p class="hint" id="bulk-preview" role="status"></p></details></section>
+<section class="panel quick-add-panel" aria-label="Quick add task"><form id="quick-task-form" class="quick-task-form"><label class="quick-name">Task<input id="quick-task-name" name="quick_name" required maxlength="200" placeholder="What needs doing?" autocomplete="off"></label><label class="quick-duration">Minutes<input id="quick-task-duration" name="quick_duration" type="text" inputmode="decimal" value="60" required placeholder="60, 90m, 1.5h"></label><button class="primary" type="submit">Add task</button><button id="task-options-open" class="quiet" type="button">Options</button></form><p class="hint" id="quick-duration-hint" role="status"></p><p class="hint" id="quick-duplicate-hint" role="status"></p></section><section class="panel"><details><summary>Paste multiple tasks</summary><p class="hint">One task per line. Use quotes around names containing commas. Optional last two fields: 25m, 60m.</p><form id="bulk-form"><label>Task name, duration, priority, deadline, energy<textarea id="bulk" required placeholder="Read chapter, 60m, high, 2026-10-01 17:00, deep"></textarea></label><button type="submit">Import all tasks</button></form><p class="hint" id="bulk-preview" role="status"></p></details></section>
 <div class="day-grid"><div>
 <dialog id="task-dialog" aria-labelledby="task-dialog-title"><div class="dialog-heading"><div><h2 id="task-dialog-title">Add a task</h2></div><button type="button" class="quiet dialog-close" data-close-task-dialog aria-label="Close">×</button></div><p class="hint" id="task-draft-note" hidden></p><form id="task-form">
 <fieldset class="kind-choice"><legend>Task type</legend><label><input type="radio" name="kind" value="timed" checked><span>Timed task<small>Work with a time estimate</small></span></label><label><input type="radio" name="kind" value="checklist"><span>Checklist block<small>To-dos without item timings</small></span></label></fieldset>
@@ -2354,6 +2354,8 @@ mountTool('habits', function(root) {
                     const saveRename = () => {
                         const name = input.value.trim();
                         if (!name) { input.focus(); input.select(); return; }
+                        const duplicate = duplicateHabit(name, habit.id);
+                        if (duplicate) { showStatus(`"${duplicate.name}" already exists. Rename to a different name.`, true); input.focus(); input.select(); return; }
                         if (commit(habits.map(item => item.id === habit.id ? {...item, name} : item))) restoreFocus();
                     };
                     save.addEventListener("click", saveRename);
@@ -2375,10 +2377,22 @@ mountTool('habits', function(root) {
             }
         }
 
+        function normalizedHabitName(name) { return name.trim().toLowerCase().replace(/\s+/g, " "); }
+        function duplicateHabit(name, exceptId = null) {
+            const wanted = normalizedHabitName(name);
+            return habits.find(habit => habit.id !== exceptId && normalizedHabitName(habit.name) === wanted) || null;
+        }
+
         function addHabit() {
             const input = root.getElementById("habit-name");
             const name = input.value.trim();
             if (!name) return;
+            const duplicate = duplicateHabit(name);
+            if (duplicate) {
+                showStatus(`"${duplicate.name}" already exists. Edit that habit instead of adding a second one with the same name.`, true);
+                input.focus(); input.select();
+                return;
+            }
             const id = habits.reduce((max, habit) => Math.max(max, habit.id), 0) + 1;
             if (!Number.isSafeInteger(id)) {
                 showStatus("Cannot add a habit: the ID limit has been reached.", true);
@@ -3849,7 +3863,7 @@ function restoreFocusState(s){
  const el=s.selector.startsWith('#')?root.getElementById(s.selector.slice(1)):root.querySelector(s.selector);
  if(el&&!el.disabled)el.focus({preventScroll:true});
 }
-async function refresh(sync=true){if(sync)await api('/api/sync','POST',{day:$('day').value});observedDay=localDate(new Date());saveSlotPlace();state=await api('/api/day?date='+encodeURIComponent($('day').value));weekState=await api('/api/week?date='+encodeURIComponent(weekStart||state.day));upcomingTasks=await api('/api/upcoming?after='+localDate(new Date()));try{lastSlotRaw=localStorage.getItem(SlotStore.key);}catch{}render();}
+async function refresh(sync=true){if(sync)await api('/api/sync','POST',{day:$('day').value});observedDay=localDate(new Date());saveSlotPlace();state=await api('/api/day?date='+encodeURIComponent($('day').value));weekState=await api('/api/week?date='+encodeURIComponent(weekStart||state.day));upcomingTasks=await api('/api/upcoming?after='+localDate(new Date()));try{lastSlotRaw=localStorage.getItem(SlotStore.key);}catch{}render();updateQuickDuplicateHint();}
 async function changed(message){await refresh();notice(schedulingMessage({notices:autoNotices},message));autoNotices=[];}
 function formData(form){return Object.fromEntries(new FormData(form));}
 function schedulingMessage(result,message){const notes=[...new Set((result.notices||[]).map(n=>n.message))];return [message,...notes.slice(0,5),...(notes.length>5?[`${notes.length-5} more scheduling warnings are shown with their tasks.`]:[])].filter(Boolean).join('\n');}
@@ -3894,18 +3908,27 @@ $('day-prev').onclick=()=>moveDate(-1);
 $('day-next').onclick=()=>moveDate(1);
 $('day').onchange=()=>{if(!$('day').value||!$('day').validity.valid){$('day').value=state?.day||localDate(new Date());return;}run(async()=>{weekStart=$('day').value;defaults();await refresh();notice('');});};
 $('day-today').onclick=()=>run(async()=>{weekStart=localDate(new Date());$('day').value=weekStart;defaults();await refresh();notice('Showing today.');});
-$('quick-task-duration').addEventListener('input',updateQuickDurationHint);updateQuickDurationHint();
+$('quick-task-duration').addEventListener('input',updateQuickDurationHint);
+$('quick-task-name').addEventListener('input',updateQuickDuplicateHint);updateQuickDurationHint();
 $('quick-task-form').onsubmit=e=>{e.preventDefault();if(busy)return;const name=$('quick-task-name').value.trim(),duration=parseQuickMinutes($('quick-task-duration').value);if(!name||duration===null){if(name&&duration===null){notice('Use whole minutes like 60, 90m, or 1.5h (1–1440 minutes).',true);$('quick-task-duration').focus();$('quick-task-duration').select();}return;}prepareQuickTask(name,duration);quickSubmitting=true;$('task-form').requestSubmit();};
 $('task-options-open').onclick=openTaskDialog;
-$('task-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,fromQuick=quickSubmitting;quickSubmitting=false;run(async()=>{const data=taskData(form),repeating=form.elements.repeat.checked;await api(repeating?'/api/series':'/api/tasks','POST',repeating?{task:data,weekdays:commitmentData(form).weekdays}:data);if(!fromQuick)saveSlotChoices({priority:data.priority,energy:data.energy,min_chunk:data.min_chunk,max_chunk:data.max_chunk,single_block:data.single_block,deadlineTime:String(data.deadline||'').slice(11)});clearDialogDraft('task');$('task-dialog').close();form.elements.name.value='';form.elements.checklist_text.value='';$('quick-task-name').value='';$('quick-task-name').focus();if(fromQuick){saveSlotChoices({quickDuration:data.duration});$('quick-task-duration').value=String(data.duration);updateQuickDurationHint();}if(data.target_date!==$('day').value){$('day').value=data.target_date;defaults();}await changed('Task added for '+data.target_date+'. Schedule updated automatically.');});};
+$('task-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget,fromQuick=quickSubmitting;quickSubmitting=false;run(async()=>{const data=taskData(form),repeating=form.elements.repeat.checked;await api(repeating?'/api/series':'/api/tasks','POST',repeating?{task:data,weekdays:commitmentData(form).weekdays}:data);if(!fromQuick)saveSlotChoices({priority:data.priority,energy:data.energy,min_chunk:data.min_chunk,max_chunk:data.max_chunk,single_block:data.single_block,deadlineTime:String(data.deadline||'').slice(11)});clearDialogDraft('task');$('task-dialog').close();form.elements.name.value='';form.elements.checklist_text.value='';$('quick-task-name').value='';updateQuickDuplicateHint();$('quick-task-name').focus();if(fromQuick){saveSlotChoices({quickDuration:data.duration});$('quick-task-duration').value=String(data.duration);updateQuickDurationHint();}if(data.target_date!==$('day').value){$('day').value=data.target_date;defaults();}await changed('Task added for '+data.target_date+'. Schedule updated automatically.');});};
+function normalizedTaskName(name){return String(name||'').trim().toLowerCase().replace(/\s+/g,' ');}
+function updateQuickDuplicateHint(){
+ const el=$('quick-duplicate-hint');if(!el)return;
+ const wanted=normalizedTaskName($('quick-task-name').value);
+ if(!wanted){el.textContent='';return;}
+ const existing=(state?.tasks||[]).find(t=>normalizedTaskName(t.name)===wanted&&t.status!=='completed');
+ el.textContent=existing?`A task named "${existing.name}" is already on this day. Adding again creates a second task.`:'';
+}
 let bulkPreviewTimer=null;
 function updateBulkPreview(){
  const el=$('bulk-preview');if(!el)return;
  const text=$('bulk').value;
  if(!text.trim()){el.textContent='';return;}
- let ok=0,total=0;const bad=[];
- text.split(/\r?\n/).forEach((line,idx)=>{if(!line.trim())return;try{const parsed=SlotCore.parseBulk(line,$('day').value);ok+=parsed.length;total+=parsed.reduce((n,x)=>n+x.duration,0);}catch{bad.push(idx+1);}});
- el.textContent=`${ok} task${ok===1?'':'s'} ready · ${total}m total`+(bad.length?` · line${bad.length===1?'':'s'} ${bad.slice(0,5).join(', ')}${bad.length>5?'…':''} need fixes`:'')+(ok>100?' · import allows at most 100 tasks':'');
+ let ok=0,total=0;const bad=[];const okNames=[];
+ text.split(/\r?\n/).forEach((line,idx)=>{if(!line.trim())return;try{const parsed=SlotCore.parseBulk(line,$('day').value);ok+=parsed.length;total+=parsed.reduce((n,x)=>n+x.duration,0);parsed.forEach(x=>okNames.push(normalizedTaskName(x.name)));}catch{bad.push(idx+1);}});
+ el.textContent=`${ok} task${ok===1?'':'s'} ready · ${total}m total`+(bad.length?` · line${bad.length===1?'':'s'} ${bad.slice(0,5).join(', ')}${bad.length>5?'…':''} need fixes`:'')+(ok>100?' · import allows at most 100 tasks':'')+(()=>{const seen=new Set(),dups=new Set();for(const n of okNames){if(seen.has(n))dups.add(n);seen.add(n);}const existing=new Set((state?.tasks||[]).filter(t=>t.status!=='completed').map(t=>normalizedTaskName(t.name)));let match=0;for(const n of okNames)if(existing.has(n))match++;return (dups.size?` · ${dups.size} name${dups.size===1?'':'s'} repeated in this paste`:'')+(match?` · ${match} name${match===1?'':'s'} already on this day`:'');})();
 }
 function scheduleBulkPreview(){clearTimeout(bulkPreviewTimer);bulkPreviewTimer=setTimeout(updateBulkPreview,200);}
 function updateQuickDurationHint(){
