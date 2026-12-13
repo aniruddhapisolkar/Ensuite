@@ -325,7 +325,7 @@ label{display:block;font-size:11px;color:#aaa;margin:0 0 16px}input,select,texta
 </details></details><div class="dialog-actions"><button type="button" class="quiet" data-close-task-dialog>Cancel</button><button class="primary" type="submit">Add task</button></div></form></dialog><section class="panel load-panel"><div class="metrics"><div class="metric"><strong id="load">0%</strong><span>Day filled</span></div><div class="metric"><strong id="scheduled">0 / 0m</strong><span>Scheduled / usable</span></div><div class="metric"><strong id="unslotted">0m</strong><span>Unslotted work</span></div></div><div class="bar" role="progressbar" aria-label="Daily load" aria-valuemin="0" aria-valuemax="100" id="loadbar"><div id="loadfill"></div></div><p class="hint" id="load-detail"></p></section><section class="panel schedule-panel"><div class="row"><h2>Schedule</h2><span class="legend"><span><i aria-hidden="true"></i>Deep</span><span><i class="outline" aria-hidden="true"></i>Shallow</span></span></div><div id="timeline" class="timeline"></div></section><button class="text-button" data-slot-view="tasks">Manage tasks, history &amp; trash →</button></div></div>
 </section>
 <section id="slot-week" class="slot-view" aria-label="Week" hidden>
-<div class="day-heading"><div><h2>Your next 7 days</h2><p class="hint" id="week-range"></p></div></div>
+<div class="day-heading"><div><h2>Your next 7 days</h2><p class="hint" id="week-range"></p><button id="week-jump" class="quiet" type="button" hidden>First day with unplaced work →</button></div></div>
 <section class="panel load-panel"><div class="metrics"><div class="metric"><strong id="week-task-count">0</strong><span>Tasks this week</span></div><div class="metric"><strong id="week-scheduled">0 / 0m</strong><span>Scheduled / usable</span></div><div class="metric"><strong id="week-unslotted">0m</strong><span>Unslotted work</span></div></div><p class="hint">Schedules update after every change. Yesterday’s unfinished work rolls into the next feasible day; original deadlines stay unchanged.</p></section>
 <div id="week-days" class="week-grid"></div>
 </section>
@@ -3686,6 +3686,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let state, weekState, upcomingTasks=[], weekStart=null, busy=false, autoNotices=[], quickSubmitting=false;
 let hoursDirty=false, hoursRenderedKey=null, hoursSaveTimer=null, hoursSaving=false;
 let lastSlotRaw=null;
+let weekJumpDay=null;
 const SLOT_DRAFT_KEY='slot-dialog-draft-v1';
 const SLOT_CHOICES_KEY='slot-last-choices-v1';
 function loadSlotChoices(){try{const s=JSON.parse(localStorage.getItem(SLOT_CHOICES_KEY)||'null');return s&&typeof s==='object'?s:{};}catch{return{};}}
@@ -3804,6 +3805,10 @@ function renderWeek(){
  if(!weekState)return;
  const range=calendarLabel(weekState.start,{month:'short',day:'numeric',year:'numeric'})+' – '+calendarLabel(weekState.end,{month:'short',day:'numeric',year:'numeric'});
  $('week-range').textContent=range+' · Includes the selected start date';
+  const jumpDay=weekState.days.find(d=>d.load.unslotted_minutes>0||d.tasks.some(t=>t.deadline_warning));
+  weekJumpDay=jumpDay?jumpDay.day:null;
+  const jumpBtn=$('week-jump');
+  if(jumpBtn){jumpBtn.hidden=!jumpDay;if(jumpDay)jumpBtn.textContent='First day with unplaced work: '+calendarLabel(jumpDay.day,{weekday:'long'})+' →';}
  $('week-hours-range').textContent=range;
  $('week-task-count').textContent=weekState.days.reduce((n,d)=>n+d.tasks.filter(t=>t.target_date===d.day).length,0);
  $('week-scheduled').textContent=`${weekState.scheduled_minutes} / ${weekState.usable_minutes}m`;
@@ -3904,6 +3909,7 @@ function checklistView(task){
 {const _quick=loadSlotChoices().quickDuration;if(Number.isInteger(_quick)&&_quick>=1&&_quick<=1440)$('quick-task-duration').value=String(_quick);}
 defaults();run(async()=>{await changed('');});
 $('refresh').onclick=()=>run(async()=>{await refresh();notice('Schedule refreshed.');});
+$('week-jump').onclick=()=>{if(busy||!weekJumpDay)return;$('day').value=weekJumpDay;defaults();setSlotView('day');run(async()=>{await changed('');});};
 $('day-prev').onclick=()=>moveDate(-1);
 $('day-next').onclick=()=>moveDate(1);
 $('day').onchange=()=>{if(!$('day').value||!$('day').validity.valid){$('day').value=state?.day||localDate(new Date());return;}run(async()=>{weekStart=$('day').value;defaults();await refresh();notice('');});};
