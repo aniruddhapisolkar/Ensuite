@@ -1998,7 +1998,7 @@ th,td { border-color:var(--line); }
 .more-actions > summary { border-radius:6px; }
 
 /* Focus */
-:host([data-tool="focus"]) .app { padding:32px 44px; gap:26px; }
+:host([data-tool="focus"]) .app { padding:32px max(44px, calc(44px + (100cqw - 1240px) / 2)); gap:26px; }
 .focus-header { background:transparent; padding:0; }
 .focus-header h1 { font-size:clamp(24px,2.6vw,32px); line-height:1.2; font-weight:500; letter-spacing:-.03em; color:var(--text); }
 .timer-area {
@@ -2045,6 +2045,7 @@ dialog,.settings-dialog { box-shadow:0 24px 64px rgba(0,0,0,.55) !important; }
   :host([data-tool="flashcards"]) #app,
   :host([data-tool="habits"]) .container,
   :host([data-tool="slot"]) main { padding:30px 28px 44px; }
+  :host([data-tool="focus"]) .app { padding-inline:28px; }
 }
 @media(max-width:700px) {
   :host([data-tool="flashcards"]) #app,
