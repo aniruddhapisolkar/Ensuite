@@ -2768,6 +2768,10 @@ mountTool('habits', function(root) {
             const file = event.target.files[0];
             event.target.value = "";
             if (!file) return;
+            if (file.size > 10*1024*1024) {
+                showStatus("Import failed: choose a JSON file smaller than 10 MB. Current habits were kept.", true);
+                return;
+            }
             try {
                 const imported = validateHabits(JSON.parse(await file.text()));
                 pendingImport = imported;
