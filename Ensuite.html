@@ -3050,6 +3050,7 @@ mountTool('focus', function(root) {
   }
   function uploadBackground() {
     const file=$('background-file').files[0]; if(!file) return;
+    if(file.size>8*1024*1024) { $('background-file').value=''; $('background-message').textContent='That image is over 8 MB. Choose a smaller one.'; return; }
     if(!file.type.startsWith('image/')) { background.request++; $('background-message').textContent='Choose a browser-compatible image or GIF.'; return; }
     $('background-file').value='';
     const reader=new FileReader();
