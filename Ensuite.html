@@ -2616,10 +2616,22 @@ mountTool('habits', function(root) {
             if (!undoDelete) return;
             const pending = undoDelete; undoDelete = null;
             const restored = [...habits];
-            restored.splice(Math.min(pending.index, restored.length), 0, pending.habit);
+            // A habit added after the deletion may have reused this ID; give the
+            // restored habit a fresh one instead of storing duplicate IDs, which
+            // would make the saved data unreadable on the next load.
+            let habit = pending.habit;
+            if (restored.some(item => item.id === habit.id)) {
+                const freshId = restored.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+                if (!Number.isSafeInteger(freshId)) {
+                    showStatus("Habit could not be restored: the ID limit has been reached.", true);
+                    return;
+                }
+                habit = {...habit, id: freshId};
+            }
+            restored.splice(Math.min(pending.index, restored.length), 0, habit);
             if (commit(restored)) {
                 showStatus("Habit restored.");
-                root.querySelector(`[data-habit-complete="${pending.habit.id}"]`)?.focus({preventScroll: true});
+                root.querySelector(`[data-habit-complete="${habit.id}"]`)?.focus({preventScroll: true});
             }
         }
 
