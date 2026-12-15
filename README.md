@@ -50,7 +50,7 @@ Slot backups include task recurrence rules and occurrence history, permanent wee
 
 ## Offline use
 
-The core tools, fonts, Markdown renderer, and math support are embedded. Streamed ambient sounds and remote background URLs require internet. Focus timer settings, custom backgrounds, and ambient selections last for the current page session and reset after reloading.
+The core tools, fonts, Markdown renderer, and math support are embedded. Streamed ambient sounds and remote background URLs require internet. Focus settings, custom backgrounds, ambient selections, and an in-progress timer are remembered in this browser and restored after reloading, until changed or reset to defaults.
 
 ## Hidden flashcards
 
