@@ -313,7 +313,7 @@ label{display:block;font-size:11px;color:#aaa;margin:0 0 16px}input,select,texta
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 </style>
 <div class="sb-content" tabindex="-1"><main>
-<h1 class="tool-title" id="planner-title">Slot planner</h1>
+<h1 class="tool-title" id="planner-title">Slots</h1>
 <div class="planner-bar"><nav class="view-nav" aria-label="Planner views"><button class="view-button" data-slot-view="day" aria-pressed="true">Day</button><button class="view-button" data-slot-view="week" aria-pressed="false">Week</button><button class="view-button" data-slot-view="tasks" aria-pressed="false">Tasks <span id="nav-task-count">0</span></button><button class="view-button" data-slot-view="settings" aria-pressed="false">Settings</button></nav><div class="date-controls"><button id="day-prev" class="quiet icon-button" type="button" aria-label="Previous day" title="Previous day">←</button><label class="day-label"><span id="date-label">Plan for</span><input id="day" type="date" required></label><button id="day-next" class="quiet icon-button" type="button" aria-label="Next day" title="Next day">→</button><button id="day-today" class="quiet" type="button">Today</button></div></div>
 <div id="notice" class="notice" role="status" aria-live="polite"></div>
 <section id="slot-day" class="slot-view" aria-label="Day">
@@ -1004,7 +1004,7 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
   </div>
   <div class="app" id="app">
     <header class="masthead">
-      <div class="focus-header"><h1>Focus timer</h1></div>
+      <div class="focus-header"><h1>Focus</h1></div>
       <button id="ambient-indicator" class="ambient-indicator" aria-label="Open ambient sound settings" hidden><span id="ambient-indicator-name"></span></button>
     <button id="scene-toggle" class="soft-button scene-toggle" aria-pressed="false" title="Toggle the painting background"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Scene off</span></button></header>
     <main class="timer-area" id="timer-area" data-mode="work" aria-label="Pomodoro timer">
@@ -2000,7 +2000,7 @@ th,td { border-color:var(--line); }
 /* Focus */
 :host([data-tool="focus"]) .app { padding:32px 44px; gap:26px; }
 .focus-header { background:transparent; padding:0; }
-.focus-header h1 { font-size:22px; font-weight:500; letter-spacing:-.02em; color:var(--text); }
+.focus-header h1 { font-size:clamp(24px,2.6vw,32px); line-height:1.2; font-weight:500; letter-spacing:-.03em; color:var(--text); }
 .timer-area {
   background:#141414; border:1px solid rgba(255,255,255,.12); border-radius:16px;
   box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.04);
