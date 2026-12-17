@@ -8,17 +8,25 @@ Download `Ensuite.html` and open it in a modern browser. No installation, accoun
 
 ## Flashcards
 
+![Ensuite Flashcards showing two decks in fullscreen](images/flashcards.png)
+
 Create named decks and enter one card per line using `front::back`. Both sides support Markdown and mathematical notation. Edit cards, rename decks, or delete either as needed. Use **Export** in a deck's toolbar to download just that deck as a JSON backup, including its cards and review progress. **Study** reviews each due card once per session using spaced repetition; marking **Don't know** schedules a short relearning review instead of repeating the card in the same session. **Cram** practices every card, repeating missed cards until known, without changing its review schedule.
 
 ## Habits
+
+![Ensuite Habits tracking daily habits and streaks in fullscreen](images/habits.png)
 
 Add daily habits, mark them complete, and track consecutive-day streaks. Undo today's completion when necessary. Habits can also be renamed or deleted.
 
 ## Focus timer
 
-Set work duration, break duration, and cycle count. Start, pause, resume, or reset your session. The timer continues when you switch tools. The timer starts with a plain background. Turn Scene on to display the supplied painting, choose an image or GIF background, use a direct image URL, or restore the original painting. The supplied painting is embedded unchanged and shown at its original color and brightness, with no tint, desaturation, dimming, or blur. The image fills the timer area and may crop to fit the window; compact dark controls provide their own contrast. Ambient recordings include rain, fireplace, river, thunderstorm, crickets, and birds.
+![Ensuite Focus timer running with controls in fullscreen](images/focus.png)
+
+Set work duration, break duration, and cycle count. Start, pause, resume, or reset your session. The timer continues when you switch tools. The timer starts with a plain background. Choose an image or GIF background or use a direct image URL; the image fills the timer area and may crop to fit the window. Compact dark controls provide their own contrast. Use **Remove background** to return to the plain workspace. Ambient recordings include rain, fireplace, river, thunderstorm, crickets, and birds.
 
 ## Slot
+
+![Ensuite Slots day planner with quick add and schedule in fullscreen](images/slots.png)
 
 Use **Quick add** on the Day view for a timed task: enter its name and minutes, then choose **Add task**. Choose **Options** for checklist blocks, deadlines, weekly repeats, single-block sessions, priorities, energy, and chunk limits. Use the date arrows to move through days or weeks. Slot automatically updates schedules when tasks, deadlines, commitments, or availability change; there is no Generate or Push Tomorrow step.
 
@@ -60,11 +68,11 @@ Use **Hide** between **Cram** and **Add Cards** to check cards to exclude from S
 
 Ensuite uses a plain grayscale interface with embedded IBM Plex Mono. The tool navigation is on the left on wide screens and at the top on narrow screens. The active tool is highlighted. Hover a tool for its keyboard shortcut; you can also move through the tabs with the arrow keys.
 
-The timer starts on the plain workspace background. Turn on Scene to show the original painting or a custom background. The timer status remains visible in the navigation while you use another tool.
+The timer starts on the plain workspace background. A custom background can be chosen in Focus settings. Use the **Fullscreen** button at the bottom of the navigation to hide the browser bars; on narrow screens it sits beside the tabs. The timer status remains visible in the navigation while you use another tool.
 
 ## Validation
 
-Open `Ensuite.html` in a modern browser. Check all four tabs and `Alt+1` through `Alt+4`; create and review a flashcard, complete a habit, use Slot's quick add and Options dialog, and start/pause/reset the focus timer. Check a narrow window and reload to verify saved data. In Focus settings, upload an image, restore the original painting, and switch Scene off/on.
+Open `Ensuite.html` in a modern browser. Check all four tabs and `Alt+1` through `Alt+4`; create and review a flashcard, complete a habit, use Slot's quick add and Options dialog, and start/pause/reset the focus timer. Check a narrow window and reload to verify saved data. In Focus settings, upload an image and remove the background. Use the Fullscreen button to enter and exit fullscreen.
 
 ## Font license
 

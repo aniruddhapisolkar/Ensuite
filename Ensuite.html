@@ -959,8 +959,6 @@ button{touch-action:manipulation}
 
 
 
-.scene-toggle{padding:8px 11px;min-height:36px;gap:7px;font-size:10px;flex-shrink:0;background:#11111170;border-radius:3px;backdrop-filter:blur(12px)}
-.scene-toggle .icon{width:15px;height:15px}
 .ambient-indicator{order:3;margin-left:auto;font-size:10px;border-radius:3px;background:#151515aa;padding:9px 11px}
 .timer-area{transform:none;width:min(100%,700px);padding:48px 0;text-shadow:0 2px 30px #0008}
 .mode-label{font-size:10px;letter-spacing:.18em;border-radius:3px;min-width:110px;background:#16161688;border-color:#ffffff40;padding:10px 14px}
@@ -999,9 +997,9 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
 .audio-credit{font-size:9px;color:#9a9a9a}
 .url-row{align-items:stretch}
 @media(max-width:1000px){.app{padding:32px}}
-@media(max-width:650px){.app{padding:24px 20px;min-height:100dvh;gap:24px}.scene-toggle{padding:8px;gap:5px;font-size:9px}.scene-toggle .icon{width:13px}.timer-area{padding:48px 0}.countdown{font-size:clamp(48px,16vw,100px)}.countdown.long-time{font-size:clamp(36px,13vw,80px)}.footer{gap:10px}.settings-trigger{width:44px;min-height:44px;padding:0;justify-content:center}.settings-trigger span{display:none}.timer-hint{font-size:10px}.start-button{min-width:120px;font-size:11px}.progress-track{width:150px}.settings-dialog{margin:12px auto;width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}.settings-heading{padding:17px}.settings-heading h2{font-size:19px}.settings-body{padding:0 18px}.pomodoro-inputs{gap:8px}.pomodoro-inputs input{padding:10px}.ambient-indicator{max-width:140px;padding:8px 10px}}
+@media(max-width:650px){.app{padding:24px 20px;min-height:100dvh;gap:24px}.timer-area{padding:48px 0}.countdown{font-size:clamp(48px,16vw,100px)}.countdown.long-time{font-size:clamp(36px,13vw,80px)}.footer{gap:10px}.settings-trigger{width:44px;min-height:44px;padding:0;justify-content:center}.settings-trigger span{display:none}.timer-hint{font-size:10px}.start-button{min-width:120px;font-size:11px}.progress-track{width:150px}.settings-dialog{margin:12px auto;width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}.settings-heading{padding:17px}.settings-heading h2{font-size:19px}.settings-body{padding:0 18px}.pomodoro-inputs{gap:8px}.pomodoro-inputs input{padding:10px}.ambient-indicator{max-width:140px;padding:8px 10px}}
 @media(max-height:650px) and (min-width:651px){.timer-area{padding:18px 0}.countdown{font-size:80px}.app{gap:16px}.timer-hint{margin-top:16px}}
-@media(max-width:380px){.scene-toggle{order:1;margin-top:0}.ambient-indicator{order:2;margin:0}.timer-area{padding:25px 0}.countdown{font-size:44px}.countdown.long-time{font-size:35px}.timer-controls{gap:8px}.start-button{min-width:112px}.cycle-label{font-size:10px}}
+@media(max-width:380px){.ambient-indicator{order:2;margin:0}.timer-area{padding:25px 0}.countdown{font-size:44px}.countdown.long-time{font-size:35px}.timer-controls{gap:8px}.start-button{min-width:112px}.cycle-label{font-size:10px}}
 
 .footer{flex-wrap:wrap}
 .settings-trigger{margin-left:auto}
@@ -1034,7 +1032,7 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
     <header class="masthead">
       <div class="focus-header"><h1>Focus</h1></div>
       <button id="ambient-indicator" class="ambient-indicator" aria-label="Open ambient sound settings" hidden><span id="ambient-indicator-name"></span></button>
-    <button id="scene-toggle" class="soft-button scene-toggle" aria-pressed="false" title="Toggle the painting background"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Scene off</span></button></header>
+    </header>
     <main class="timer-area" id="timer-area" data-mode="work" aria-label="Pomodoro timer">
       <div class="mode-label"><span id="timer-mode">WORK</span></div>
       <div id="countdown" class="countdown" role="timer" aria-live="off" aria-label="0 minutes remaining">00:00</div>
@@ -1062,7 +1060,7 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
           <label for="background-url">Or use a direct image URL</label><div class="row url-row"><input id="background-url" type="url" placeholder="https://…" autocomplete="off" spellcheck="false"><button id="background-apply" class="soft-button" type="submit">Apply</button></div>
         </form>
         <p id="background-message" class="inline-message" role="status"></p>
-        <button id="background-reset" class="text-button remove-background">Restore original painting</button>
+        <button id="background-reset" class="text-button remove-background">Remove background</button>
       </section>
       <section class="settings-section" id="pomodoro-settings">
         <h3 class="section-heading"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Pomodoro</h3>
@@ -1082,7 +1080,7 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
         <span id="audio-credit" class="audio-credit" hidden></span>
         <p id="ambient-message" class="inline-message" role="status"></p>
       </section>
-      <section class="settings-section"><h3 class="section-heading">Defaults</h3><button id="settings-reset-defaults" class="soft-button" type="button">Reset to defaults · also resets any running session</button><p class="small section-note">Restores the original painting, a 25/5/4 session, sound off, and scene off.</p></section>
+      <section class="settings-section"><h3 class="section-heading">Defaults</h3><button id="settings-reset-defaults" class="soft-button" type="button">Reset to defaults · also resets any running session</button><p class="small section-note">Restores the plain background, a 25/5/4 session, and sound off.</p></section>
       <p class="settings-footnote">Your settings are remembered in this browser.</p>
     </div>
   </dialog>
@@ -1091,7 +1089,7 @@ input::placeholder{color:#858585}option{background:#1c1c1c;color:#eee}
 
 </div></template>
 <template id="ensuite-theme"><style>
-/* Shared workspace tokens. Keep the embedded math fonts and scene untouched. */
+/* Shared workspace tokens. Keep the embedded math fonts untouched. */
 :host {
   --bg:#0d0d0d; --panel:#151515; --raised:#1c1c1c;
   --text:#e5e5e5; --muted:#a5a5a5; --line:#303030; --strong-line:#606060;
@@ -1235,13 +1233,12 @@ button:disabled {box-shadow:none}
 .more-menu button:hover {background:#292929}
 .week-card:has(.week-today) {border-color:#777;box-shadow:inset 0 2px 0 #bcbcbc}
 
-/* Focus: a small opaque instrument panel leaves the painting unmodified. */
+/* Focus: a small opaque instrument panel leaves any background image unmodified. */
 :host([data-tool="focus"]) .background-layer {filter:none;mix-blend-mode:normal}
 :host([data-tool="focus"]) .app {min-height:100dvh;padding:28px;gap:28px}
-.scene-toggle,.ambient-indicator,.settings-trigger,.reset-button {
+.ambient-indicator,.settings-trigger,.reset-button {
   background:#161616;border-color:#484848;backdrop-filter:none;border-radius:7px;
 }
-.scene-toggle {min-height:38px;margin-left:auto;font-size:11px}
 .ambient-indicator {font-size:11px;order:0;margin:0}
 .timer-area {width:min(100%,388px);padding:28px;background:#131313;border:1px solid #505050;border-radius:12px;box-shadow:0 16px 48px #0004,inset 0 1px 0 #ffffff08;text-shadow:none;transform:none}
 .mode-label {background:none;border:0;border-radius:0;backdrop-filter:none;font-size:10px;letter-spacing:.1em;padding:0;min-width:0;color:#bfbfbf}
@@ -1289,7 +1286,7 @@ button:disabled {box-shadow:none}
   .view-button {padding:6px;font-size:10px}.slot,.slot:last-child {padding:12px}
   .metric strong {font-size:20px}.metric+.metric {padding-left:8px}
   :host([data-tool="focus"]) .app {min-height:100dvh;padding:18px 14px;gap:24px}
-  .masthead {gap:10px}.scene-toggle {font-size:10px;min-height:38px;order:1}
+  .masthead {gap:10px}
   .ambient-indicator {order:2}.timer-area {padding:24px 16px;width:min(100%,350px)}
   .countdown {font-size:clamp(44px,12vw,72px)}.countdown.long-time {font-size:clamp(32px,9.5vw,56px)}
   .start-button {min-width:112px;font-size:11px}
@@ -1425,8 +1422,7 @@ input:hover,select:hover,textarea:hover { border-color:#a6a6a6; }
 :host([data-tool="focus"]) .app { padding:34px 48px 32px; gap:28px; }
 :host([data-tool="focus"]) .background-layer { filter:none; mix-blend-mode:normal; }
 .environment.plain { background:#101010; }
-.scene-toggle,.ambient-indicator,.settings-trigger,.reset-button { background:#101010; border-color:#777; backdrop-filter:none; }
-.scene-toggle { min-height:40px; }
+.ambient-indicator,.settings-trigger,.reset-button { background:#101010; border-color:#777; backdrop-filter:none; }
 .timer-area { width:min(100%,460px); min-height:300px; padding:34px 28px; background:#101010; border:0; text-shadow:none; }
 .mode-label { background:transparent; color:#aaa; font-size:10px; letter-spacing:.08em; }
 .countdown { font-size:clamp(64px,7.5vw,100px); line-height:1.15; margin:20px 0 10px; color:#eee; }
@@ -1701,7 +1697,7 @@ label,summary,.repeat-days legend { color:var(--muted); }
 .masthead { align-items:center; }
 .focus-header { background:var(--surface); padding:6px 8px; }
 .focus-header h1 { color:var(--text); margin:0; font-size:16px; font-weight:500; }
-.scene-toggle,.ambient-indicator,.settings-trigger,.reset-button { background:var(--surface); border-color:var(--tui-strong); }
+.ambient-indicator,.settings-trigger,.reset-button { background:var(--surface); border-color:var(--tui-strong); }
 .ambient-indicator { color:var(--text); margin-left:0; }
 .timer-area {
   --mode-accent:var(--accent);
@@ -2035,7 +2031,7 @@ th,td { border-color:var(--line); }
   padding:36px 30px;
 }
 .countdown { font-weight:500; letter-spacing:-.04em; }
-.scene-toggle,.ambient-indicator,.settings-trigger,.reset-button {
+.ambient-indicator,.settings-trigger,.reset-button {
   background:#1a1a1a; border-color:rgba(255,255,255,.14);
 }
 :host([data-tool="focus"]) .settings-heading { background:transparent; border-color:var(--line); }
@@ -2937,7 +2933,7 @@ mountTool('focus', function(root) {
     crickets:{name:'Night crickets',url:'https://upload.wikimedia.org/wikipedia/commons/0/0d/Field_cricket_unedited.ogg',file:'Field_cricket_unedited.ogg',author:'Thatcher',license:'CC BY-SA 3.0',licenseUrl:'https://creativecommons.org/licenses/by-sa/3.0/'},
     birds:{name:'Morning birds',url:'https://upload.wikimedia.org/wikipedia/commons/8/80/Birds_singing_in_garden.ogg',file:'Birds_singing_in_garden.ogg',author:'Ezwa',license:'Public domain'}
   });
-  // Default background: the supplied painting, embedded as its original PNG bytes.
+  // Backgrounds start plain; custom images are saved in browser settings.
 
   // ── Application state and small UI helpers ────────────────────────────────
   const $ = id => root.getElementById(id);
@@ -2976,7 +2972,6 @@ mountTool('focus', function(root) {
     try{
       localStorage.setItem(FOCUS_SETTINGS_KEY,JSON.stringify({
         work:$('work-duration').value,break:$('break-duration').value,cycles:$('cycle-count').value,
-        scene:$('scene-toggle').getAttribute('aria-pressed')==='true',
         ambient:$('ambient-select').value,volume:$('ambient-volume').value,
         background:persistedBackground
       }));
@@ -3087,7 +3082,6 @@ mountTool('focus', function(root) {
     root.querySelector('.environment').classList.add('plain');
     background.layers.forEach(layer=>{layer.removeAttribute('src');layer.classList.remove('visible');});
     background.layers[0].classList.add('visible');
-    $('scene-toggle').setAttribute('aria-pressed','false'); $('scene-toggle').querySelector('span').textContent='Scene off';
   }
   async function applyBackground(source,objectUrl=false) {
     if(!source){ clearBackground(); return; }
@@ -3098,7 +3092,6 @@ mountTool('focus', function(root) {
       await new Promise((resolve,reject)=>{ timeout=setTimeout(()=>reject(new Error('timeout')),20000); probe.onload=resolve; probe.onerror=reject; probe.src=source; });
       if(request!==background.request) { if(objectUrl) URL.revokeObjectURL(source); return; }
       root.querySelector('.environment').classList.remove('plain');
-      $('scene-toggle').setAttribute('aria-pressed','true'); $('scene-toggle').querySelector('span').textContent='Scene on';
       const next=1-background.active,layer=background.layers[next],previousSource=layer.getAttribute('src');
       layer.src=source;
       if(objectUrl) background.objectUrls.add(source);
@@ -3202,12 +3195,6 @@ mountTool('focus', function(root) {
     // Explicit reset also handles Firefox restoring form values across reloads.
     configInputs.forEach((input,index)=>{input.value=String([25,5,4][index]); input.disabled=false; input.addEventListener('input',updateTimerConfig);});
     $('background-url').value=''; $('background-file').value=''; $('ambient-select').value=''; $('ambient-volume').value='35';
-    $('scene-toggle').addEventListener('click',()=>{
-      const plain=root.querySelector('.environment').classList.toggle('plain');
-      $('scene-toggle').setAttribute('aria-pressed',String(!plain));
-      $('scene-toggle').querySelector('span').textContent=plain?'Scene off':'Scene on';
-      saveFocusSettings();
-    });
     $('timer-toggle').addEventListener('click',toggleTimer); $('timer-reset').addEventListener('click',resetTimer);
     $('configure-session').addEventListener('click',()=>openSettings('pomodoro-settings'));
     $('settings-trigger').addEventListener('click',()=>openSettings()); $('settings-close').addEventListener('click',closeSettings);
@@ -3234,8 +3221,6 @@ mountTool('focus', function(root) {
       if(storedSettings.break!==undefined)configInputs[1].value=String(storedSettings.break);
       if(storedSettings.cycles!==undefined)configInputs[2].value=String(storedSettings.cycles);
       if(storedSettings.volume!==undefined&&Number.isFinite(Number(storedSettings.volume))){$('ambient-volume').value=String(Math.min(100,Math.max(0,Number(storedSettings.volume))));ambient.volume=Number($('ambient-volume').value)/100;$('ambient-volume-output').textContent=Math.round(ambient.volume*100)+'%';}
-      if(storedSettings.scene===false){root.querySelector('.environment').classList.add('plain');$('scene-toggle').setAttribute('aria-pressed','false');$('scene-toggle').querySelector('span').textContent='Scene off';}
-      else if(storedSettings.scene===true){root.querySelector('.environment').classList.remove('plain');$('scene-toggle').setAttribute('aria-pressed','true');$('scene-toggle').querySelector('span').textContent='Scene on';}
       if(storedSettings.background&&typeof storedSettings.background.value==='string'&&(storedSettings.background.type==='url'||storedSettings.background.type==='data'))persistedBackground={type:storedSettings.background.type,value:storedSettings.background.value};
       if(storedSettings.ambient&&SOUNDS[storedSettings.ambient])$('ambient-select').value=storedSettings.ambient;
     }
@@ -3260,8 +3245,7 @@ mountTool('focus', function(root) {
     if($('ambient-select').value)selectAmbient();
     if(persistedBackground){
       if(persistedBackground.type==='url')$('background-url').value=persistedBackground.value;
-      const wantedSceneOff=storedSettings&&storedSettings.scene===false;
-      applyBackground(persistedBackground.value).then(()=>{if(wantedSceneOff){root.querySelector('.environment').classList.add('plain');$('scene-toggle').setAttribute('aria-pressed','false');$('scene-toggle').querySelector('span').textContent='Scene off';saveFocusSettings();}});
+      applyBackground(persistedBackground.value);
     }
     renderAmbient();
     // Exactly one heartbeat. Ticks update the view; timestamps own the timeline.
