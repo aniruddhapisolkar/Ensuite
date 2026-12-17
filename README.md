@@ -62,7 +62,7 @@ The core tools, fonts, Markdown renderer, and math support are embedded. Streame
 
 ## Hidden flashcards
 
-Use **Hide** between **Cram** and **Add Cards** to check cards to exclude from Study, Cram, and spaced repetition, press **Enter** to finish, and restore cards individually by unchecking them in Hide mode or all at once with **Unhide All**.
+Use **Hide** between **Cram** and **Add Cards**, then click anywhere on a card to exclude it from Study, Cram, and spaced repetition. Click a hidden card again to restore it, or use **Unhide All** to restore every hidden card at once. Press **Enter** or **Esc** to finish.
 
 ## Appearance
 
